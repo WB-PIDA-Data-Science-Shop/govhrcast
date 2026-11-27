@@ -19,7 +19,7 @@ NULL
 #'
 #' @param contract_dt data.table.  Contract register (modified in place by
 #'   \code{:=}).  Required columns: \code{personnel_id_col},
-#'   \code{contract_type_col}, \code{end_date_col}, \code{salary_col}.
+#'   \code{contract_type_col}, \code{end_date_col}, \code{salary_cols}.
 #' @param retirees_dt data.table.  Table of confirmed retirees (\code{retire == 1})
 #'   produced by \code{\link{prepare_retiree_data}}.  Only the
 #'   \code{personnel_id_col} column is used here.
@@ -28,7 +28,7 @@ NULL
 #' @param column_spec_args Complete column specification
 #'   (\code{define_column_spec()}), in the caller's column names. Keys read:
 #'   \code{personnel_id_col} (in both tables); \code{end_date_col} (set to
-#'   \code{as_of_date} for all closing contracts); \code{salary_col} (set to
+#'   \code{as_of_date} for all closing contracts); \code{salary_cols} (set to
 #'   \code{0} to prevent double-counting: pension cost is tracked separately
 #'   via \code{pension_amount} in the pensioner register);
 #'   \code{contract_type_col} (set to \code{"pensioner"} for closing
@@ -48,7 +48,7 @@ update_contracts_for_retirees <- function(contract_dt,
                                           column_spec_args = define_column_spec()) {
   personnel_id_col  <- column_spec_args$personnel_id_col
   end_date_col      <- column_spec_args$end_date_col
-  salary_col        <- column_spec_args$salary_col
+  salary_col        <- column_spec_args$salary_cols
   contract_type_col <- column_spec_args$contract_type_col
 
   # If no retirees, return unchanged

@@ -26,7 +26,7 @@ time-in-grade calculation.
 
 Must contain at least the columns identified by \code{personnel_id_col},
 \code{contract_id_col}, \code{start_date_col}, \code{end_date_col},
-\code{contract_type_col}, and \code{salary_col} in \code{column_spec_args}.}
+\code{contract_type_col}, and \code{salary_cols} in \code{column_spec_args}.}
 
 \item{personnel_dt}{A \code{data.table} (or object coercible to a
 \code{data.table}) containing the personnel register in \strong{govhr} harmonized
@@ -42,7 +42,7 @@ destinations (transitions whose \code{to_group} is absent from
 \code{salary_update_rule = "scale"}.
 
 Must have exactly one row per group — duplicate keys will cause an
-error. Must contain a numeric column with the same name as \code{salary_col}.}
+error. Must contain a numeric column with the same name as \code{salary_cols}.}
 
 \item{policy_params}{A named list describing the movement policy.
 
@@ -87,7 +87,7 @@ time-in-grade, and compute overall tenure.}
 \item{column_spec_args}{What your columns are called, from \code{\link[=define_column_spec]{define_column_spec()}},
 so the function can read your data as it is. Change only the names that
 differ from the \strong{govhr} harmonized defaults; for example
-\code{define_column_spec(personnel_id_col = "pid", salary_col = "bruto")}.
+\code{define_column_spec(personnel_id_col = "pid", salary_cols = "bruto")}.
 Your names are used
 throughout, so the returned tables keep them, and you write the same names
 in \code{group_cols} and \code{promotion_order_col}. The same spec can be passed to
@@ -104,7 +104,7 @@ each contract once when calculating tenure.
 \item \code{start_date_col}, \code{end_date_col} (\code{"start_date"}, \code{"end_date"}): contract
 dates, used to find active contracts and to calculate tenure. Open
 contracts have \code{NA} end dates.
-\item \code{salary_col} (\code{"gross_salary_lcu"}): pay column in \code{contract_dt}. Records
+\item \code{salary_cols} (\code{"gross_salary_lcu"}): pay column in \code{contract_dt}. Records
 pay before the move and, under \code{salary_update_rule = "scale"}, receives
 the destination group's pay.
 \item \code{contract_type_col} (\code{"contract_type"}): contracts of type \code{"inactive"}
@@ -314,7 +314,7 @@ order of that numeric column and the highest-ranked are selected first.
 
 Two salary update rules are available via \code{defaults$salary_update_rule}:
 \itemize{
-\item \code{"scale"} (default) — the mover's salary (\code{salary_col} in
+\item \code{"scale"} (default) — the mover's salary (\code{salary_cols} in
 \code{contract_dt}) is replaced with the value from \code{salary_scale_dt} for
 their new \code{to_group}, read from the column of the same name.
 \item \code{"keep"} — the mover retains their current salary. Use this when
@@ -390,7 +390,7 @@ results <- simulate_promotions_transfers(
   salary_scale_dt = salary_scale_dt,
   policy_params   = movement_policy,
   as_of_date        = as_of_date,
-  column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+  column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 )
 
 results$summary
@@ -439,7 +439,7 @@ results_reform <- simulate_promotions_transfers(
   salary_scale_dt = salary_scale_dt,
   policy_params   = movement_policy_reform,
   as_of_date        = as_of_date,
-  column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+  column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 )
 
 results_reform$summary
@@ -475,7 +475,7 @@ results_promotions <- simulate_promotions_transfers(
   salary_scale_dt = salary_scale_grade,
   policy_params   = movement_policy_promotions,
   as_of_date        = as_of_date,
-  column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+  column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 )
 
 results_promotions$summary
@@ -511,7 +511,7 @@ results_transfers <- simulate_promotions_transfers(
   salary_scale_dt = salary_scale_est,
   policy_params   = movement_policy_transfers,
   as_of_date        = as_of_date,
-  column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+  column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 )
 
 results_transfers$summary
@@ -543,7 +543,7 @@ results_keep <- simulate_promotions_transfers(
   salary_scale_dt = salary_scale_dt,
   policy_params   = movement_policy_keep,
   as_of_date        = as_of_date,
-  column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+  column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 )
 
 # Confirm salaries unchanged: salary_before should equal

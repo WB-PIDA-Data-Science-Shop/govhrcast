@@ -23,7 +23,7 @@ estimation.}
 
 \item{salary_scale_dt}{data.table.  Pay table injected into the hiring
 policy.  Must contain a numeric column with the same name as
-\code{salary_col}.}
+\code{salary_cols}.}
 
 \item{movement_group_cols}{Character vector or \code{NULL}.  Columns that
 define mobility states for the movement baseline (e.g.
@@ -39,7 +39,7 @@ level.}
 
 \item{column_spec_args}{Column names, from \code{\link{define_column_spec}()}.  Change only
 the ones that differ from the \code{govhr} defaults, e.g.
-\code{define_column_spec(salary_col = "base_salary_lcu")}.  See
+\code{define_column_spec(salary_cols = "base_salary_lcu")}.  See
 \code{\link{define_column_spec}} for the keys and defaults.  Pass the same
 spec to \code{simulate_horizon()} when you run these policies.}
 }

@@ -171,7 +171,7 @@ compute_flow_demand <- function(contract_dt,
         personnel_id_col = personnel_id_col,
         contract_id_col  = column_spec_args$contract_id_col,
         start_date_col   = column_spec_args$start_date_col,
-        salary_col       = column_spec_args$salary_col
+        salary_col       = column_spec_args$salary_cols
       )[, c(personnel_id_col, group_cols), with = FALSE]
     }
   }

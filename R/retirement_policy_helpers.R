@@ -275,7 +275,7 @@ retirement_rates_status_quo <- function(by = "age", group_cols = NULL,
 #' Builds the pension half of a retirement policy for a final-salary
 #' defined-benefit formula.  See \code{\link{compute_db_pension}} for the
 #' exact formula (accrual rate x capped service x pay, itself
-#' optionally capped as a replacement rate).  Pay is the run's \code{salary_col}.
+#' optionally capped as a replacement rate).  Pay is the run's \code{salary_cols}.
 #'
 #' @param accrual_rate Numeric.  Annual accrual rate (e.g. \code{0.02} = 2%
 #'   of wage per year of service).
@@ -369,7 +369,7 @@ pension_flat <- function(flat_amount) {
 #'
 #' @description
 #' Builds the pension half of a retirement policy that pays a fixed
-#' proportion of the retiree's pay, the run's \code{salary_col} (e.g. a scheme
+#' proportion of the retiree's pay, the run's \code{salary_cols} (e.g. a scheme
 #' paying a flat 15% of final salary). See \code{\link{compute_rate_pension}}.
 #'
 #' @param pension_rate Numeric.  Proportion of pay paid (e.g. \code{0.15}).
@@ -461,7 +461,7 @@ pension_custom <- function(pension_formula) {
 #' Builds the pension half of a retirement policy that pays new retirees what
 #' people who retired in the past were paid, as a share of their last salary:
 #' the median replacement rate measured by [estimate_replacement_rates()]. Each
-#' retiree's pension is that rate times their pay (the run's `salary_col`), as
+#' retiree's pension is that rate times their pay (the run's `salary_cols`), as
 #' in [pension_rate()].
 #'
 #' It works with any of the three kinds of policy:

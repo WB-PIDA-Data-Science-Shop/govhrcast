@@ -832,6 +832,10 @@ dispatch_param <- function(param_spec, working_dt, param_name) {
 #' data.table.  Parameters absent from both \code{defaults} and
 #' \code{policy_table} are silently omitted.
 #'
+#' \code{policy_table} must have one row per group: a group listed twice stops
+#' with an error naming it, because its rows would get two values each and
+#' every value after them would land on the wrong row.
+#'
 #' @param policy_params List.  Must contain at minimum a \code{defaults} named
 #'   list of scalar fallback values.  Optionally:
 #'   \describe{
@@ -916,6 +920,12 @@ resolve_policy_table <- function(policy_params, working_dt, param_names) {
         )
       }
     }
+
+    # One row per group, checked after the key types are matched ("1" and "01"
+    # are one group once both are integers). A group with two rows would give
+    # its working_dt rows two values each and push every later value onto the
+    # wrong row.
+    validate_one_row_per_group(lookup, group_cols, "policy_table")
 
     # One join, one row per working_dt row, returning only the parameter
     # columns: none of working_dt's other columns are copied
@@ -1073,7 +1083,7 @@ resolve_policy_table <- function(policy_params, working_dt, param_names) {
 #' @param personnel_dt data.table.  Full panel personnel microdata.
 #' @param salary_scale_dt data.table.  Pay table injected into the hiring
 #'   policy.  Must contain a numeric column with the same name as
-#'   \code{salary_col}.
+#'   \code{salary_cols}.
 #' @param movement_group_cols Character vector or \code{NULL}.  Columns that
 #'   define mobility states for the movement baseline (e.g.
 #'   \code{c("paygrade")}).  \code{NULL} disables movement estimation and the
@@ -1085,7 +1095,7 @@ resolve_policy_table <- function(policy_params, working_dt, param_names) {
 #'   level.
 #' @param column_spec_args Column names, from \code{\link{define_column_spec}()}.  Change only
 #'   the ones that differ from the \code{govhr} defaults, e.g.
-#'   \code{define_column_spec(salary_col = "base_salary_lcu")}.  See
+#'   \code{define_column_spec(salary_cols = "base_salary_lcu")}.  See
 #'   \code{\link{define_column_spec}} for the keys and defaults.  Pass the same
 #'   spec to \code{simulate_horizon()} when you run these policies.
 #'

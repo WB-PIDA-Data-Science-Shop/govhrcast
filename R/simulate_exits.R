@@ -139,7 +139,7 @@
 #' **govhr** harmonized format.
 #'
 #' At a minimum, this table must contain the columns identified by
-#' `personnel_id_col`, `end_date_col`, `contract_type_col`, and `salary_col`
+#' `personnel_id_col`, `end_date_col`, `contract_type_col`, and `salary_cols`
 #' in `column_spec_args`.
 #'
 #' This table should be a single-period snapshot. When called through
@@ -159,7 +159,7 @@
 #' @param column_spec_args What your columns are called, from [define_column_spec()],
 #' so the function can read your data as it is. Change only the names that
 #' differ from the **govhr** harmonized defaults; for example
-#' `define_column_spec(personnel_id_col = "pid", salary_col = "bruto")`.
+#' `define_column_spec(personnel_id_col = "pid", salary_cols = "bruto")`.
 #' Your names are used 
 #' throughout, so the returned tables keep them, and you write the same names
 #' in `group_cols`, `policy_table` and `exit_strategy`. The same spec can be
@@ -171,7 +171,7 @@
 #' * `contract_type_col` (`"contract_type"`): only types in `active_types`, or
 #'   a blank type (which is missing data), can exit; their contracts become
 #'   `"inactive"`.
-#' * `salary_col` (`"gross_salary_lcu"`): pay column, added up per person to
+#' * `salary_cols` (`"gross_salary_lcu"`): pay column, added up per person to
 #'   give the savings from exits.
 #' * `end_date_col` (`"end_date"`): contract end date. Exiting employees'
 #'   contracts get `as_of_date`.
@@ -311,12 +311,12 @@ simulate_exits <- function(contract_dt,
   .check_column_spec(column_spec_args)
   cols <- column_spec_args
   .check_spec_columns(contract_dt, personnel_dt, cols, required = list(
-    contract_dt  = c("personnel_id_col", "contract_type_col", "salary_col", "end_date_col"),
+    contract_dt  = c("personnel_id_col", "contract_type_col", "salary_cols", "end_date_col"),
     personnel_dt = c("personnel_id_col", "status_col")
   ))
   personnel_id_col  <- cols$personnel_id_col
   contract_type_col <- cols$contract_type_col
-  salary_col        <- cols$salary_col
+  salary_col        <- cols$salary_cols
 
   if (!data.table::is.data.table(contract_dt))
     contract_dt <- data.table::as.data.table(contract_dt)

@@ -509,7 +509,7 @@ test_that("the main contract rule reads the caller's own column names", {
                        c("pid", "snap", "cid", "inicio", "fim", "tipo", "bruto"))
   spec <- define_column_spec(personnel_id_col = "pid", ref_date_col = "snap", contract_id_col = "cid",
                              start_date_col = "inicio", end_date_col = "fim",
-                             contract_type_col = "tipo", salary_col = "bruto")
+                             contract_type_col = "tipo", salary_cols = "bruto")
   expect_equal(estimate_historical_movement_rates(renamed, "est_id", spec)$from_group, "E2")
 })
 

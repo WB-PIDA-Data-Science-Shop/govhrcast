@@ -158,7 +158,7 @@ test_that("an allowance policy from the helpers runs through simulate_horizon()"
     allowance_policy = ap,
     salary_growth_rate = 0,
     baseline_date         = d,
-    column_spec_args = define_column_spec(salary_col = "base_salary_lcu"),
+    column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"),
     seed             = 1L
   )
   expect_gt(res$summary_dt$allowance_cost_end, 0)

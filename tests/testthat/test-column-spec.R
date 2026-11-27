@@ -32,7 +32,7 @@ test_that("define_column_spec() with no arguments gives the govhr names", {
     ref_date_col      = "ref_date",
     start_date_col    = "start_date",
     end_date_col      = "end_date",
-    salary_col        = "gross_salary_lcu",
+    salary_cols       = "gross_salary_lcu",
     contract_type_col = "contract_type",
     status_col        = "employment_status",
     age_col           = "age",
@@ -51,7 +51,7 @@ test_that("define_column_spec() changes only the columns it is given", {
                              contract_id_col  = "contract_id2")
   expect_identical(spec$personnel_id_col, "personnel_id2")
   expect_identical(spec$contract_id_col, "contract_id2")
-  expect_identical(spec$salary_col, "gross_salary_lcu")
+  expect_identical(spec$salary_cols, "gross_salary_lcu")
   expect_identical(spec$status_col, "employment_status")
 })
 
@@ -67,14 +67,19 @@ test_that("a mistyped column argument stops rather than being ignored", {
 })
 
 test_that("each column must be named by a single non-empty string", {
-  expect_error(define_column_spec(salary_col = 5), "salary_col must be a single column name")
-  expect_error(define_column_spec(salary_col = NA_character_), "salary_col must be a single column name")
-  expect_error(define_column_spec(salary_col = ""), "salary_col must be a single column name")
-  expect_error(define_column_spec(salary_col = c("a", "b")), "salary_col must be a single column name")
+  expect_error(define_column_spec(salary_cols = 5), "salary_cols must be a single column name")
+  expect_error(define_column_spec(salary_cols = NA_character_), "salary_cols must be a single column name")
+  expect_error(define_column_spec(salary_cols = ""), "salary_cols must be a single column name")
+})
+
+# Temporary: removed once every module can add several salary columns up
+test_that("several salary columns stop until the modules can add them up", {
+  expect_error(define_column_spec(salary_cols = c("base_salary_lcu", "seniority_lcu")),
+               "not supported yet")
 })
 
 test_that("a column the model cannot run without cannot be NULL", {
-  expect_error(define_column_spec(salary_col = NULL), "salary_col must be a single column name")
+  expect_error(define_column_spec(salary_cols = NULL), "salary_cols must be a single column name")
 })
 
 test_that("two arguments cannot name the same column", {
@@ -128,7 +133,7 @@ entry_points <- function(spec) {
       allowance, d$hc, group_cols = "est_id", baseline_date = d$start, column_spec_args = spec),
     movement_policy_template = function() movement_policy_template(
       d$hc, group_cols = "est_id", column_spec_args = spec),
-    prepare_salary_scale = function() prepare_salary_scale(
+    estimate_baseline_salary_scale = function() estimate_baseline_salary_scale(
       d$hc, d$start, "est_id", mean, na.rm = TRUE, column_spec_args = spec),
     make_status_quo_policies = function() suppressWarnings(make_status_quo_policies(
       d$hc, d$hp, d$scale, column_spec_args = spec))
@@ -145,7 +150,7 @@ test_that("the list of entry points covers every exported function that takes a 
 })
 
 test_that("every entry point refuses a plain list and points to define_column_spec()", {
-  for (run in entry_points(list(salary_col = "gross_salary_lcu"))) {
+  for (run in entry_points(list(salary_cols = "gross_salary_lcu"))) {
     expect_error(suppressMessages(run()), "define_column_spec")
   }
 })
@@ -160,9 +165,9 @@ test_that("every entry point refuses an empty spec and a NULL spec", {
 
 test_that("a spec edited by hand after define_column_spec() is checked again", {
   spec <- define_column_spec()
-  spec$salary_col <- 5
+  spec$salary_cols <- 5
   for (run in entry_points(spec)) {
-    expect_error(suppressMessages(run()), "salary_col must be a single column name")
+    expect_error(suppressMessages(run()), "salary_cols must be a single column name")
   }
 })
 

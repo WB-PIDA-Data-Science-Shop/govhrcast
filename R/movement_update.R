@@ -87,7 +87,7 @@ identify_movers <- function(contract_dt,
   start_date_col    <- column_spec_args$start_date_col
   end_date_col      <- column_spec_args$end_date_col
   contract_type_col <- column_spec_args$contract_type_col
-  salary_col        <- column_spec_args$salary_col
+  salary_col        <- column_spec_args$salary_cols
   ref_date_col      <- column_spec_args$ref_date_col
 
   as_of_date <- validate_date_format(as_of_date, "as_of_date")
@@ -310,10 +310,10 @@ identify_movers <- function(contract_dt,
 #'   }
 #' @param salary_scale_dt data.table or \code{NULL}. Salary scale keyed on
 #'   \code{group_cols}, one row per group, with the pay in a column named
-#'   \code{salary_col}.
+#'   \code{salary_cols}.
 #' @param as_of_date Date or character. Reference date
 #' @param column_spec_args Complete column specification from
-#'   \code{define_column_spec()}.  \code{salary_col} is the pay column, in
+#'   \code{define_column_spec()}.  \code{salary_cols} is the pay column, in
 #'   \code{contract_dt} and in the salary scale.
 #'
 #' @return List containing:
@@ -336,7 +336,7 @@ update_state_with_movement <- function(contract_dt,
                                        as_of_date,
                                        column_spec_args = define_column_spec()) {
   personnel_id_col <- column_spec_args$personnel_id_col
-  salary_col       <- column_spec_args$salary_col
+  salary_col       <- column_spec_args$salary_cols
 
   as_of_date <- validate_date_format(as_of_date, "as_of_date")
 

@@ -15,11 +15,15 @@
 #'   \describe{
 #'     \item{mode}{Character. One of: "flow", "stock", "status_quo"}
 #'     \item{group_cols}{Character vector. Grouping columns (e.g., c("department", "grade")). NULL for overall.}
-#'     \item{replacement_rate}{Numeric scalar or data.table. For "flow" mode: 1 replaces everyone who left.}
-#'     \item{stock_targets}{data.table. For "stock" mode. Must contain group_cols + target_stock. A group with
+#'     \item{replacement_rate}{Numeric scalar or data.table. For "flow" mode: 1 replaces everyone who left.
+#'       As a data.table: group_cols + replacement_rate, one row per group.}
+#'     \item{stock_targets}{data.table. For "stock" mode. Must contain group_cols + target_stock, one row
+#'       per group (a group listed twice would be hired or cut twice, so it stops). A group with
 #'       no target stays as it is; a target for a group with no staff yet is hired up to.}
+#'     \item{squorate_dt}{data.table. For "status_quo" mode: group_cols + hiring_rate, one row per
+#'       group (one row in all with no group_cols). [simulate_horizon()] estimates it from the panel.}
 #'     \item{salary_scale}{data.table. Salary scale with group_cols + a numeric
-#'       column with the same name as salary_col. With no group_cols, one row.}
+#'       column with the same name as salary_cols. With no group_cols, one row.}
 #'     \item{removal_strategy}{Character. For downsizing. Options: "last_hired_first", "random" (default: "last_hired_first")}
 #'     \item{defaults}{List. Only for flow mode with no \code{leavers_dt}: the rule that says who
 #'       retires, e.g. \code{list(eligibility_type = "age_and_tenure", min_age = 60, min_tenure = 20)}.
@@ -39,7 +43,7 @@
 #' @param column_spec_args What your columns are called, from [define_column_spec()],
 #'   so the function can read your data as it is. Change only the names that
 #'   differ from the **govhr** harmonized defaults; for example
-#'   `define_column_spec(personnel_id_col = "pid", salary_col = "bruto")`.
+#'   `define_column_spec(personnel_id_col = "pid", salary_cols = "bruto")`.
 #'   Your names are used 
 #'   throughout, so the returned tables keep them, and you write the same names
 #'   in `group_cols`, `stock_targets`, `replacement_rate` and `salary_scale`.
@@ -56,7 +60,7 @@
 #'   * `start_date_col`, `end_date_col` (`"start_date"`, `"end_date"`): contract
 #'     dates, used to find active contracts. New hires start on `as_of_date` with
 #'     an open end date; contracts ended by downsizing get `as_of_date`.
-#'   * `salary_col` (`"gross_salary_lcu"`): pay column. Picks each person's main
+#'   * `salary_cols` (`"gross_salary_lcu"`): pay column. Picks each person's main
 #'     contract and gives the pay saved by downsizing.
 #'   * `contract_type_col` (`"contract_type"`): new hires get the type in the new
 #'     hire profile, or `"permanent"` without one; contracts ended by downsizing
@@ -319,7 +323,7 @@ simulate_hiring <- function(contract_dt,
     new_contracts_dt = new_contracts_dt,
     terminated_contracts_dt = terminated_contracts_dt,
     total_headcount = final_headcount$current_stock,
-    salary_col = cols$salary_col,
+    salary_col = cols$salary_cols,
     personnel_id_col = cols$personnel_id_col
   )
 

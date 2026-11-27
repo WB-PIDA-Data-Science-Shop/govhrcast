@@ -294,7 +294,7 @@ select_personnel_to_remove <- function(contract_dt,
     personnel_id_col = personnel_id_col,
     contract_id_col = column_spec_args$contract_id_col,
     start_date_col = start_date_col,
-    salary_col = column_spec_args$salary_col
+    salary_col = column_spec_args$salary_cols
   )
 
   # Apply removal strategy
@@ -427,7 +427,7 @@ update_state_with_adjustment <- function(contract_dt,
                                          column_spec_args = define_column_spec()) {
   personnel_id_col  <- column_spec_args$personnel_id_col
   status_col        <- column_spec_args$status_col
-  salary_col        <- column_spec_args$salary_col
+  salary_col        <- column_spec_args$salary_cols
 
   group_cols <- policy_params$group_cols
   salary_scale <- policy_params$salary_scale

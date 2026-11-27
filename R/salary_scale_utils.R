@@ -198,41 +198,41 @@ apply_salary_scale_adjustment <- function(salary_scale_dt,
 #'   \code{na.rm = TRUE} so that blank pay is ignored rather than making the
 #'   group's value blank, or \code{probs = 0.75} for \code{stats::quantile}.
 #' @param column_spec_args Column names, from \code{\link{define_column_spec}()}.
-#'   Uses \code{salary_col} (the pay summarised, and the name of the result's pay
+#'   Uses \code{salary_cols} (the pay summarised, and the name of the result's pay
 #'   column), \code{ref_date_col} and \code{contract_type_col}. Because it comes
 #'   after \code{...}, it must be named in the call.
 #'
 #' @return A data.table with \code{group_cols} and one pay column named after
-#'   \code{salary_col}, one row per group.
+#'   \code{salary_cols}, one row per group.
 #'
 #' @examples
 #' library(data.table)
 #' # Mean pay of each pay grade at the 2017 snapshot, ignoring blank pay
-#' prepare_salary_scale(bra_hrmis_contract, "2017-09-01", "paygrade",
+#' estimate_baseline_salary_scale(bra_hrmis_contract, "2017-09-01", "paygrade",
 #'                      mean, na.rm = TRUE)
 #'
 #' # The 75th percentile instead
-#' prepare_salary_scale(bra_hrmis_contract, "2017-09-01", "paygrade",
+#' estimate_baseline_salary_scale(bra_hrmis_contract, "2017-09-01", "paygrade",
 #'                      stats::quantile, probs = 0.75, na.rm = TRUE, names = FALSE)
 #'
 #' @seealso \code{\link{apply_salary_scale_adjustment}} to scale the table up or
 #'   down afterwards.
 #' @export
-prepare_salary_scale <- function(contract_dt,
-                                 baseline_date,
-                                 group_cols,
-                                 fn = mean,
-                                 ...,
-                                 column_spec_args = define_column_spec()) {
+estimate_baseline_salary_scale <- function(contract_dt,
+                                           baseline_date,
+                                           group_cols,
+                                           fn = mean,
+                                           ...,
+                                           column_spec_args = define_column_spec()) {
   # 1. Check the inputs
   .check_column_spec(column_spec_args)
   cols <- column_spec_args
   validate_datatable(contract_dt, "contract_dt")
   .check_spec_columns(contract_dt, NULL, cols, required = list(
-    contract_dt = c("ref_date_col", "salary_col", "contract_type_col")))
+    contract_dt = c("ref_date_col", "salary_cols", "contract_type_col")))
   validate_columns_exist(contract_dt, group_cols, "contract_dt")
   baseline_date <- validate_date_format(baseline_date, "baseline_date")
-  salary_col    <- cols$salary_col
+  salary_col    <- cols$salary_cols
 
   # fn may be given as a function (mean) or as its name ("mean")
   fn <- match.fun(fn)
@@ -242,7 +242,7 @@ prepare_salary_scale <- function(contract_dt,
   staff <- contract_dt[get(cols$ref_date_col) == baseline_date &
                          .on_payroll(get(cols$contract_type_col))]
   if (nrow(staff) == 0L) {
-    stop("prepare_salary_scale: nobody on the payroll at ", format(baseline_date),
+    stop("estimate_baseline_salary_scale: nobody on the payroll at ", format(baseline_date),
          " in contract_dt.", call. = FALSE)
   }
 
@@ -253,7 +253,7 @@ prepare_salary_scale <- function(contract_dt,
 
   # A function that returns several values (range(), say) gives a group several rows
   if (any(scale_dt[, .N, by = group_cols]$N > 1L)) {
-    stop("prepare_salary_scale: fn must return one value per group.", call. = FALSE)
+    stop("estimate_baseline_salary_scale: fn must return one value per group.", call. = FALSE)
   }
 
   data.table::setnames(scale_dt, "V1", salary_col)

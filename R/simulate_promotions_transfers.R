@@ -146,7 +146,7 @@
 #'
 #' Two salary update rules are available via `defaults$salary_update_rule`:
 #'
-#' * `"scale"` (default) — the mover's salary (`salary_col` in
+#' * `"scale"` (default) — the mover's salary (`salary_cols` in
 #'   `contract_dt`) is replaced with the value from `salary_scale_dt` for
 #'   their new `to_group`, read from the column of the same name.
 #' * `"keep"` — the mover retains their current salary. Use this when
@@ -224,7 +224,7 @@
 #'
 #' Must contain at least the columns identified by `personnel_id_col`,
 #' `contract_id_col`, `start_date_col`, `end_date_col`,
-#' `contract_type_col`, and `salary_col` in `column_spec_args`.
+#' `contract_type_col`, and `salary_cols` in `column_spec_args`.
 #'
 #' @param personnel_dt A `data.table` (or object coercible to a
 #' `data.table`) containing the personnel register in **govhr** harmonized
@@ -240,7 +240,7 @@
 #' `salary_update_rule = "scale"`.
 #'
 #' Must have exactly one row per group — duplicate keys will cause an
-#' error. Must contain a numeric column with the same name as `salary_col`.
+#' error. Must contain a numeric column with the same name as `salary_cols`.
 #'
 #' @param as_of_date A `Date` giving the simulation date for the current
 #' projection period. Used to select the workforce snapshot, compute
@@ -249,7 +249,7 @@
 #' @param column_spec_args What your columns are called, from [define_column_spec()],
 #' so the function can read your data as it is. Change only the names that
 #' differ from the **govhr** harmonized defaults; for example
-#' `define_column_spec(personnel_id_col = "pid", salary_col = "bruto")`.
+#' `define_column_spec(personnel_id_col = "pid", salary_cols = "bruto")`.
 #' Your names are used 
 #' throughout, so the returned tables keep them, and you write the same names
 #' in `group_cols` and `promotion_order_col`. The same spec can be passed to
@@ -266,7 +266,7 @@
 #' * `start_date_col`, `end_date_col` (`"start_date"`, `"end_date"`): contract
 #'   dates, used to find active contracts and to calculate tenure. Open
 #'   contracts have `NA` end dates.
-#' * `salary_col` (`"gross_salary_lcu"`): pay column in `contract_dt`. Records
+#' * `salary_cols` (`"gross_salary_lcu"`): pay column in `contract_dt`. Records
 #'   pay before the move and, under `salary_update_rule = "scale"`, receives
 #'   the destination group's pay.
 #' * `contract_type_col` (`"contract_type"`): contracts of type `"inactive"`
@@ -371,7 +371,7 @@
 #'   salary_scale_dt = salary_scale_dt,
 #'   policy_params   = movement_policy,
 #'   as_of_date        = as_of_date,
-#'   column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+#'   column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 #' )
 #'
 #' results$summary
@@ -420,7 +420,7 @@
 #'   salary_scale_dt = salary_scale_dt,
 #'   policy_params   = movement_policy_reform,
 #'   as_of_date        = as_of_date,
-#'   column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+#'   column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 #' )
 #'
 #' results_reform$summary
@@ -456,7 +456,7 @@
 #'   salary_scale_dt = salary_scale_grade,
 #'   policy_params   = movement_policy_promotions,
 #'   as_of_date        = as_of_date,
-#'   column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+#'   column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 #' )
 #'
 #' results_promotions$summary
@@ -492,7 +492,7 @@
 #'   salary_scale_dt = salary_scale_est,
 #'   policy_params   = movement_policy_transfers,
 #'   as_of_date        = as_of_date,
-#'   column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+#'   column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 #' )
 #'
 #' results_transfers$summary
@@ -524,7 +524,7 @@
 #'   salary_scale_dt = salary_scale_dt,
 #'   policy_params   = movement_policy_keep,
 #'   as_of_date        = as_of_date,
-#'   column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+#'   column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 #' )
 #'
 #' # Confirm salaries unchanged: salary_before should equal

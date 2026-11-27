@@ -14,7 +14,7 @@ update_contracts_for_retirees(
 \arguments{
 \item{contract_dt}{data.table.  Contract register (modified in place by
 \code{:=}).  Required columns: \code{personnel_id_col},
-\code{contract_type_col}, \code{end_date_col}, \code{salary_col}.}
+\code{contract_type_col}, \code{end_date_col}, \code{salary_cols}.}
 
 \item{retirees_dt}{data.table.  Table of confirmed retirees (\code{retire == 1})
 produced by \code{\link{prepare_retiree_data}}.  Only the
@@ -26,7 +26,7 @@ produced by \code{\link{prepare_retiree_data}}.  Only the
 \item{column_spec_args}{Complete column specification
 (\code{define_column_spec()}), in the caller's column names. Keys read:
 \code{personnel_id_col} (in both tables); \code{end_date_col} (set to
-\code{as_of_date} for all closing contracts); \code{salary_col} (set to
+\code{as_of_date} for all closing contracts); \code{salary_cols} (set to
 \code{0} to prevent double-counting: pension cost is tracked separately
 via \code{pension_amount} in the pensioner register);
 \code{contract_type_col} (set to \code{"pensioner"} for closing

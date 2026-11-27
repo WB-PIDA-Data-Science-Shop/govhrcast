@@ -29,7 +29,7 @@ user_spec <- define_column_spec(
   ref_date_col      = "snap",
   start_date_col    = "inicio",
   end_date_col      = "fim",
-  salary_col        = "bruto",
+  salary_cols       = "bruto",
   contract_type_col = "tipo",
   status_col        = "situacao",
   age_col           = "idade",
@@ -258,7 +258,7 @@ test_that("simulate_exits(): a column the run needs must exist, and unused keys 
   run <- function(spec) simulate_exits(d$hc_user, d$hp_user, policy_params = policy,
                                        as_of_date = d$ref_date, column_spec_args = spec)
 
-  for (key in c("personnel_id_col", "contract_type_col", "salary_col", "end_date_col", "status_col")) {
+  for (key in c("personnel_id_col", "contract_type_col", "salary_cols", "end_date_col", "status_col")) {
     bad <- modifyList(user_spec, setNames(list("not_a_column"), key))
     expect_error(run(bad), paste0(key, " = 'not_a_column'"), fixed = TRUE)
   }
@@ -392,7 +392,7 @@ test_that("simulate_promotions_transfers(): a column the run needs must exist, a
     as_of_date = d$ref_date, column_spec_args = spec)
 
   for (key in c("personnel_id_col", "contract_id_col", "start_date_col", "end_date_col",
-                "salary_col", "contract_type_col", "status_col")) {
+                "salary_cols", "contract_type_col", "status_col")) {
     bad <- modifyList(user_spec, setNames(list("not_a_column"), key))
     expect_error(run(bad), paste0(key, " = 'not_a_column'"), fixed = TRUE)
   }
@@ -636,7 +636,7 @@ test_that("simulate_hiring(): a column the run needs must exist, and unused keys
                                      as_of_date = d$ref_date, column_spec_args = spec)
 
   for (key in c("personnel_id_col", "contract_id_col", "start_date_col", "end_date_col",
-                "salary_col", "contract_type_col", "status_col")) {
+                "salary_cols", "contract_type_col", "status_col")) {
     bad <- modifyList(user_spec, setNames(list("not_a_column"), key))
     expect_error(run(bad), paste0(key, " = 'not_a_column'"), fixed = TRUE)
   }
@@ -726,7 +726,7 @@ test_that("simulate_allowances(): a column the run needs must exist, and unused 
   }
 
   # Allowances never read the pay column or contract dates, so they do not ask for them
-  unused <- modifyList(user_spec, list(salary_col = "not_a_column", start_date_col = "also_not"))
+  unused <- modifyList(user_spec, list(salary_cols = "not_a_column", start_date_col = "also_not"))
   expect_no_error(run(unused))
 })
 
@@ -974,7 +974,7 @@ test_that("estimate_*(): a column the estimate needs must exist, and unused keys
       expect_error(run(bad), paste0(key, " = 'not_a_column'"), fixed = TRUE)
     }
     # Rates never read pay, so they do not ask for it
-    expect_no_error(run(modifyList(user_spec, list(salary_col = "not_a_column"))))
+    expect_no_error(run(modifyList(user_spec, list(salary_cols = "not_a_column"))))
   }
 
   for (key in c("age_col", "personnel_id_col", "ref_date_col", "status_col")) {
@@ -984,7 +984,7 @@ test_that("estimate_*(): a column the estimate needs must exist, and unused keys
   }
   expect_no_error(estimate_retirement_hazard_rates(
     d$hp_user, group_cols = "age_yr_int",
-    column_spec_args = modifyList(user_spec, list(salary_col = "not_a_column"))
+    column_spec_args = modifyList(user_spec, list(salary_cols = "not_a_column"))
   ))
 })
 
@@ -1002,7 +1002,7 @@ horizon_run <- function(d, spec = define_column_spec(), contract = d$hc,
                         movement_rule = "keep", seed = 1L, hiring_pay_table = TRUE) {
   date_col <- spec$ref_date_col
   scale <- start_pay_table(d)
-  if (spec$salary_col != "gross_salary_lcu") scale <- to_user_names(scale)
+  if (spec$salary_cols != "gross_salary_lcu") scale <- to_user_names(scale)
   allowance_args <- list(allowance, contract, group_cols = "est_id", baseline_date = d$ref_date,
                          column_spec_args = spec)
   if (date_col != "ref_date") {
@@ -1147,7 +1147,7 @@ test_that("simulate_scenario(): one period on renamed columns gives the default-
   d <- renamed_fixture()
   run <- function(hc, hp, spec, register = NULL) {
     scale <- start_pay_table(d)
-    if (spec$salary_col != "gross_salary_lcu") scale <- to_user_names(scale)
+    if (spec$salary_cols != "gross_salary_lcu") scale <- to_user_names(scale)
     set.seed(1L)
     simulate_scenario(
       hc, hp, scale, period_date = d$ref_date, pensioner_register = register,
@@ -1190,7 +1190,7 @@ test_that("simulate_scenario(): a column the run needs must exist, and unused ke
   scale <- to_user_names(start_pay_table(d))
   run <- function(spec) simulate_scenario(d$hc_user[snap == d$ref_date], d$hp_user[snap == d$ref_date],
                                           scale, period_date = d$ref_date, column_spec_args = spec)
-  for (key in c("personnel_id_col", "contract_type_col", "salary_col")) {
+  for (key in c("personnel_id_col", "contract_type_col", "salary_cols")) {
     bad <- modifyList(user_spec, setNames(list("not_a_column"), key))
     expect_error(run(bad), paste0(key, " = 'not_a_column'"), fixed = TRUE)
   }

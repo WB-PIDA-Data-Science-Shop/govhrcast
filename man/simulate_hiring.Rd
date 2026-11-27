@@ -22,11 +22,15 @@ simulate_hiring(
 \describe{
 \item{mode}{Character. One of: "flow", "stock", "status_quo"}
 \item{group_cols}{Character vector. Grouping columns (e.g., c("department", "grade")). NULL for overall.}
-\item{replacement_rate}{Numeric scalar or data.table. For "flow" mode: 1 replaces everyone who left.}
-\item{stock_targets}{data.table. For "stock" mode. Must contain group_cols + target_stock. A group with
+\item{replacement_rate}{Numeric scalar or data.table. For "flow" mode: 1 replaces everyone who left.
+As a data.table: group_cols + replacement_rate, one row per group.}
+\item{stock_targets}{data.table. For "stock" mode. Must contain group_cols + target_stock, one row
+per group (a group listed twice would be hired or cut twice, so it stops). A group with
 no target stays as it is; a target for a group with no staff yet is hired up to.}
+\item{squorate_dt}{data.table. For "status_quo" mode: group_cols + hiring_rate, one row per
+group (one row in all with no group_cols). \code{\link[=simulate_horizon]{simulate_horizon()}} estimates it from the panel.}
 \item{salary_scale}{data.table. Salary scale with group_cols + a numeric
-column with the same name as salary_col. With no group_cols, one row.}
+column with the same name as salary_cols. With no group_cols, one row.}
 \item{removal_strategy}{Character. For downsizing. Options: "last_hired_first", "random" (default: "last_hired_first")}
 \item{defaults}{List. Only for flow mode with no \code{leavers_dt}: the rule that says who
 retires, e.g. \code{list(eligibility_type = "age_and_tenure", min_age = 60, min_tenure = 20)}.
@@ -49,7 +53,7 @@ replaced in the group of their main contract. An empty table means nobody left, 
 \item{column_spec_args}{What your columns are called, from \code{\link[=define_column_spec]{define_column_spec()}},
 so the function can read your data as it is. Change only the names that
 differ from the \strong{govhr} harmonized defaults; for example
-\code{define_column_spec(personnel_id_col = "pid", salary_col = "bruto")}.
+\code{define_column_spec(personnel_id_col = "pid", salary_cols = "bruto")}.
 Your names are used
 throughout, so the returned tables keep them, and you write the same names
 in \code{group_cols}, \code{stock_targets}, \code{replacement_rate} and \code{salary_scale}.
@@ -66,7 +70,7 @@ new contracts.
 \item \code{start_date_col}, \code{end_date_col} (\code{"start_date"}, \code{"end_date"}): contract
 dates, used to find active contracts. New hires start on \code{as_of_date} with
 an open end date; contracts ended by downsizing get \code{as_of_date}.
-\item \code{salary_col} (\code{"gross_salary_lcu"}): pay column. Picks each person's main
+\item \code{salary_cols} (\code{"gross_salary_lcu"}): pay column. Picks each person's main
 contract and gives the pay saved by downsizing.
 \item \code{contract_type_col} (\code{"contract_type"}): new hires get the type in the new
 hire profile, or \code{"permanent"} without one; contracts ended by downsizing

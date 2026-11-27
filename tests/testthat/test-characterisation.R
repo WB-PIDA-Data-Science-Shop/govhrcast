@@ -33,7 +33,7 @@ characterisation_run <- function(salary_col, explicit_hiring_scale) {
     allowance_policy = design_allowance_policy_status_quo(
       bra_hrmis_allowance, hc, group_cols = "est_id", baseline_date = start),
     salary_growth_rate = 0.05,
-    column_spec_args   = define_column_spec(salary_col = salary_col),
+    column_spec_args   = define_column_spec(salary_cols = salary_col),
     seed = 1L
   )))
 }

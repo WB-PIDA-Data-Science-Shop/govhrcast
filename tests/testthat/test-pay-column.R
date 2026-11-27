@@ -19,7 +19,7 @@ base_pay_run <- function(hiring_policy, n_periods = 3L, retirement_policy = NULL
   suppressMessages(simulate_horizon(
     history_contracts(), history_personnel(), pay_table("base_salary_lcu"), n_periods = n_periods,
     baseline_date = sim_start, retirement_policy = retirement_policy, hiring_policy = hiring_policy,
-    salary_growth_rate = 0.05, column_spec_args = define_column_spec(salary_col = "base_salary_lcu"),
+    salary_growth_rate = 0.05, column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"),
     output_control_args = define_output_control(return_microdata = TRUE), seed = 1L
   ))
 }
@@ -78,7 +78,7 @@ test_that("movers are paid from salary_col in a pay table holding several pay co
   set.seed(1L)
   run <- suppressMessages(simulate_promotions_transfers(
     hc, hp, table, policy_params = policy, as_of_date = sim_start,
-    column_spec_args = define_column_spec(salary_col = "base_salary_lcu")
+    column_spec_args = define_column_spec(salary_cols = "base_salary_lcu")
   ))
   ids <- run$movers_dt$personnel_id
   expect_gt(length(ids), 0L)
@@ -93,7 +93,7 @@ test_that("new hires are paid from salary_col in a pay table holding several pay
   group <- table$est_id[1]
   stock <- compute_current_stock(hc, hp, sim_start, group_cols = "est_id")[est_id == group]
   run <- simulate_hiring(
-    hc, hp, as_of_date = sim_start, column_spec_args = define_column_spec(salary_col = "base_salary_lcu"),
+    hc, hp, as_of_date = sim_start, column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"),
     policy_params = list(mode = "stock", group_cols = "est_id", salary_scale = table,
                          stock_targets = stock[, .(est_id, target_stock = current_stock + 5L)])
   )
@@ -107,7 +107,7 @@ test_that("a pay table without a column named salary_col stops with a clear mess
   hc <- bra_hrmis_contract[ref_date == sim_start]
   hp <- bra_hrmis_personnel[ref_date == sim_start]
   gross_table <- pay_table("gross_salary_lcu")
-  spec <- define_column_spec(salary_col = "base_salary_lcu")
+  spec <- define_column_spec(salary_cols = "base_salary_lcu")
   message <- "must have a column named 'base_salary_lcu'"
 
   expect_error(simulate_horizon(hc, hp, gross_table, n_periods = 1L, baseline_date = sim_start,
@@ -161,7 +161,7 @@ three_people <- function() {
 test_that("hiring with no groups pays new hires from a one-row pay table, in salary_col", {
   d <- three_people()
   run <- simulate_hiring(
-    d$ct, d$pt, as_of_date = as.Date("2020-01-01"), column_spec_args = define_column_spec(salary_col = "base_salary_lcu"),
+    d$ct, d$pt, as_of_date = as.Date("2020-01-01"), column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"),
     policy_params = list(mode = "stock", group_cols = NULL, stock_targets = data.table(target_stock = 5L),
                          salary_scale = data.table(base_salary_lcu = 250))
   )
@@ -173,7 +173,7 @@ test_that("hiring with no groups stops clearly on a pay table with several rows"
   d <- three_people()
   expect_error(
     simulate_hiring(
-      d$ct, d$pt, as_of_date = as.Date("2020-01-01"), column_spec_args = define_column_spec(salary_col = "base_salary_lcu"),
+      d$ct, d$pt, as_of_date = as.Date("2020-01-01"), column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"),
       policy_params = list(mode = "stock", group_cols = NULL, stock_targets = data.table(target_stock = 5L),
                            salary_scale = data.table(paygrade = c("A", "B"), base_salary_lcu = c(100, 200)))
     ),
@@ -209,7 +209,7 @@ one_person <- function() {
 two_years <- function(growth, pay_col = "base_salary_lcu") {
   d <- one_person()
   policy <- design_retirement_policy_eligibility(retirement_rule_age(60), pension_rate(0.1))
-  spec <- define_column_spec(salary_col = pay_col)
+  spec <- define_column_spec(salary_cols = pay_col)
   year1 <- simulate_scenario(d$ct, d$pt, d$scale, period_date = as.Date("2020-01-01"), retirement_policy = policy,
                              salary_growth_rate = growth, column_spec_args = spec)
   year2 <- simulate_scenario(year1$contract_dt, year1$personnel_dt, year1$salary_scale_dt,
@@ -238,7 +238,7 @@ test_that("salary growth grows salary_col, and other columns stay as they were",
 default_retirement_run <- function(contract, pay_col, table) {
   suppressMessages(simulate_horizon(
     contract, history_personnel(), table, n_periods = 2L, baseline_date = sim_start,
-    column_spec_args = define_column_spec(salary_col = pay_col), seed = 1L
+    column_spec_args = define_column_spec(salary_cols = pay_col), seed = 1L
   ))
 }
 
@@ -269,7 +269,7 @@ test_that("the derived pay table reads salary_col, not the table's first number"
   run <- function(scale) suppressMessages(simulate_horizon(
     history_contracts(), history_personnel(), scale, n_periods = 1L, baseline_date = sim_start,
     retirement_policy = NULL, hiring_policy = design_hiring_policy_status_quo(group_cols = "est_id"),
-    column_spec_args = define_column_spec(salary_col = "base_salary_lcu"), seed = 1L
+    column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"), seed = 1L
   ))
   expect_equal(run(numbered)$comparison$hiring_effect, run(table)$comparison$hiring_effect)
 })
@@ -286,7 +286,7 @@ test_that("assign_compensation() and update_state_with_movement() check the pay 
   expect_error(
     update_state_with_movement(d$ct, d$pt, movers, list(group_cols = "est_id"), salary_scale_dt = no_pay,
                                as_of_date = as.Date("2020-01-01"),
-                               column_spec_args = define_column_spec(salary_col = "base_salary_lcu")),
+                               column_spec_args = define_column_spec(salary_cols = "base_salary_lcu")),
     "must have a column named 'base_salary_lcu'"
   )
 })
@@ -306,7 +306,7 @@ hires_each_year <- function(table, growth) {
     hiring_policy = design_hiring_policy_adjustment(
       data.table(est_id = "E1", hiring_rate = 0.5), group_cols = "est_id", salary_scale = table
     ),
-    salary_growth_rate = growth, column_spec_args = define_column_spec(salary_col = "base_salary_lcu"), seed = 1L
+    salary_growth_rate = growth, column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"), seed = 1L
   ))
 }
 
@@ -343,7 +343,7 @@ test_that("simulate_scenario() returns the grown table to pass back in next year
                                             salary_scale = table)
   year1 <- simulate_scenario(d$ct, d$pt, d$scale, period_date = as.Date("2020-01-01"), retirement_policy = NULL,
                              hiring_policy = policy, salary_growth_rate = 0.10,
-                             column_spec_args = define_column_spec(salary_col = "base_salary_lcu"), seed = 1L)
+                             column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"), seed = 1L)
   expect_equal(year1$hiring_policy$salary_scale$base_salary_lcu, 275)
   # Only the pay column grows
   expect_equal(year1$hiring_policy$salary_scale$other, 7)
@@ -355,7 +355,7 @@ test_that("a pay table built from salary_scale_dt is not kept for the next year"
   policy <- design_hiring_policy_adjustment(data.table(est_id = "E1", hiring_rate = 1), group_cols = "est_id")
   year1 <- simulate_scenario(d$ct, d$pt, d$scale, period_date = as.Date("2020-01-01"), retirement_policy = NULL,
                              hiring_policy = policy, salary_growth_rate = 0.10,
-                             column_spec_args = define_column_spec(salary_col = "base_salary_lcu"), seed = 1L)
+                             column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"), seed = 1L)
   expect_gt(year1$summary$n_hires, 0L)
   expect_null(year1$hiring_policy$salary_scale)
 })

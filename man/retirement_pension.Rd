@@ -10,7 +10,7 @@ defined-benefit (DB), defined-contribution (DC), flat, and hybrid.
 \section{The Pay Column}{
 
 Wage-based pensions are always calculated from the pay column
-(\code{salary_col}). The same column holds pay for active staff and, in
+(\code{salary_cols}). The same column holds pay for active staff and, in
 harmonized data, the pension for retirees.
 }
 

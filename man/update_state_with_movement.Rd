@@ -37,12 +37,12 @@ accepted.}
 
 \item{salary_scale_dt}{data.table or \code{NULL}. Salary scale keyed on
 \code{group_cols}, one row per group, with the pay in a column named
-\code{salary_col}.}
+\code{salary_cols}.}
 
 \item{as_of_date}{Date or character. Reference date}
 
 \item{column_spec_args}{Complete column specification from
-\code{define_column_spec()}.  \code{salary_col} is the pay column, in
+\code{define_column_spec()}.  \code{salary_cols} is the pay column, in
 \code{contract_dt} and in the salary scale.}
 }
 \value{

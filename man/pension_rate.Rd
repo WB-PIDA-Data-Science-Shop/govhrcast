@@ -16,7 +16,7 @@ function.
 }
 \description{
 Builds the pension half of a retirement policy that pays a fixed
-proportion of the retiree's pay, the run's \code{salary_col} (e.g. a scheme
+proportion of the retiree's pay, the run's \code{salary_cols} (e.g. a scheme
 paying a flat 15\% of final salary). See \code{\link{compute_rate_pension}}.
 }
 \examples{

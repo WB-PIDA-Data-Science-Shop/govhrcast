@@ -63,7 +63,7 @@ rates (e.g. from \code{\link{estimate_retirement_hazard_rates}},
 \code{\link{movement_policy_template}}), or a status-quo hiring policy
 with \code{squorate_dt} filled in (from
 \code{\link{estimate_historical_hiring_rates}}).
-\code{simulate_horizon()} does all of this for you.  When allowances are modelled, \code{salary_col} should be base
+\code{simulate_horizon()} does all of this for you.  When allowances are modelled, \code{salary_cols} should be base
 pay, not a gross figure that already includes allowances -- see
 \code{\link{simulate_allowances}}.}
 
@@ -86,7 +86,7 @@ so allowances grow in the same year as pay.  Default \code{0}.}
 
 \item{column_spec_args}{Column names, from \code{\link{define_column_spec}()}.  Change only
 the ones that differ from the \code{govhr} defaults, e.g.
-\code{define_column_spec(salary_col = "base_salary_lcu")}.  See
+\code{define_column_spec(salary_cols = "base_salary_lcu")}.  See
 \code{\link{define_column_spec}} for the keys and defaults.  Here,
 \code{age_col} and \code{tenure_col} are the columns aged each period;
 \code{NULL} leaves that column as it is.}
@@ -168,7 +168,7 @@ contracts, after movements and hiring have settled who is in which group.
 }
 \details{
 \strong{Wage bill measurement}: \code{wage_bill_start} and \code{wage_bill_end}
-are computed via an internal helper that sums \code{salary_col} over the
+are computed via an internal helper that sums \code{salary_cols} over the
 contract rows on the payroll -- rows with \code{contract_type} of
 \code{"pensioner"} or \code{"inactive"} and rows with a missing salary are
 excluded, while a blank contract type counts as staff.  Unlike

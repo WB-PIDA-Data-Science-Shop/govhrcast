@@ -178,7 +178,7 @@ select_retirees <- function(contract_dt,
   # 3. Take them from each person's main contract: one row per person, so the
   #    join keeps one row per person in the pool
   main <- get_primary_contract(active, id_col, cols$contract_id_col,
-                               cols$start_date_col, cols$salary_col)
+                               cols$start_date_col, cols$salary_cols)
   main[, c(id_col, from_contract), with = FALSE][pool, on = id_col]
 }
 
@@ -406,7 +406,7 @@ compute_retirement_summary <- function(retirees_dt, contract_dt = NULL) {
 #' Fills any \code{NA} age or tenure values (e.g. when the data hold no tenure
 #' column, so \code{select_retirees()} left \code{tenure_years} blank) from the
 #' source data, and selects one primary contract per retiree via
-#' \code{\link{get_primary_contract}}.  Their \code{salary_col} is then replaced
+#' \code{\link{get_primary_contract}}.  Their \code{salary_cols} is then replaced
 #' by their pay on all their active contracts added up, because a retiree leaves
 #' every job they hold.  Their other columns come from the main contract.
 #'
@@ -425,7 +425,7 @@ compute_retirement_summary <- function(retirees_dt, contract_dt = NULL) {
 #'   (\code{define_column_spec()}), in the caller's column names. Keys read:
 #'   \code{personnel_id_col}, \code{birth_date_col}, \code{contract_id_col},
 #'   \code{start_date_col}, \code{end_date_col}, \code{contract_type_col},
-#'   and \code{salary_col} (picks the primary contract; the pension wage base).
+#'   and \code{salary_cols} (picks the primary contract; the pension wage base).
 #'
 #' @details
 #' \strong{Fill logic for missing metrics:}
@@ -440,7 +440,7 @@ compute_retirement_summary <- function(retirees_dt, contract_dt = NULL) {
 #' }
 #'
 #' @return data.table.  One row per retiree with all primary contract columns,
-#'   \code{salary_col} holding their pay on all contracts added up (blank only if
+#'   \code{salary_cols} holding their pay on all contracts added up (blank only if
 #'   every contract is blank), plus \code{age} and \code{tenure_years}.
 #'   Returns an empty \code{data.table()} (zero rows, no columns) when
 #'   \code{eligibility_dt} contains no retirees.
@@ -455,7 +455,7 @@ prepare_retiree_data <- function(eligibility_dt,
   contract_id_col   <- column_spec_args$contract_id_col
   start_date_col    <- column_spec_args$start_date_col
   end_date_col      <- column_spec_args$end_date_col
-  salary_col        <- column_spec_args$salary_col
+  salary_col        <- column_spec_args$salary_cols
   contract_type_col <- column_spec_args$contract_type_col
 
   # Filter to eligible retirees only
@@ -808,7 +808,7 @@ compute_status_quo_retirements <- function(pool, rates, column_spec_args) {
 #'   group by whole years of age, cut the age column afterwards. Default
 #'   `NULL`: no groups.
 #' @param column_spec_args Column names, from [define_column_spec()]. Keys read:
-#'   `personnel_id_col`, `ref_date_col`, `status_col`, `salary_col`; with a
+#'   `personnel_id_col`, `ref_date_col`, `status_col`, `salary_cols`; with a
 #'   contract column in `group_cols`, also `contract_id_col` and
 #'   `start_date_col` (to find the main contract).
 #'
@@ -835,7 +835,7 @@ estimate_replacement_rates <- function(contract_dt,
   validate_datatable(contract_dt, "contract_dt")
   validate_datatable(personnel_dt, "personnel_dt")
   .check_spec_columns(contract_dt, personnel_dt, cols, required = list(
-    contract_dt  = c("personnel_id_col", "ref_date_col", "salary_col"),
+    contract_dt  = c("personnel_id_col", "ref_date_col", "salary_cols"),
     personnel_dt = c("personnel_id_col", "ref_date_col", "status_col")
   ))
 
@@ -873,7 +873,7 @@ estimate_replacement_rates <- function(contract_dt,
     at_last <- contract_dt[.(retirees$id, retirees$last_date),
                            on = c(cols$personnel_id_col, cols$ref_date_col), nomatch = NULL]
     main <- get_primary_contract(at_last, cols$personnel_id_col, cols$contract_id_col,
-                                 cols$start_date_col, cols$salary_col)
+                                 cols$start_date_col, cols$salary_cols)
     retirees[main, (contract_cols) := mget(paste0("i.", contract_cols)),
              on = c(id = cols$personnel_id_col)]
   }
@@ -881,7 +881,7 @@ estimate_replacement_rates <- function(contract_dt,
   # 4. Pay on all contracts, added up only for these people at these dates
   pay_on <- function(dates) {
     contract_dt[.(retirees$id, dates), on = c(cols$personnel_id_col, cols$ref_date_col),
-                sum(get(cols$salary_col), na.rm = TRUE), by = .EACHI]$V1
+                sum(get(cols$salary_cols), na.rm = TRUE), by = .EACHI]$V1
   }
   retirees[, `:=`(last_salary = pay_on(last_date), first_pension = pay_on(pension_date))]
 

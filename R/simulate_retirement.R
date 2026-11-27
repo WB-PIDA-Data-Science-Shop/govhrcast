@@ -57,7 +57,7 @@
 #'   * `ref_date_col` (`"ref_date"`): the snapshot date of a panel.
 #'   * `start_date_col`, `end_date_col` (`"start_date"`, `"end_date"`): which
 #'     contracts are active; retiring contracts end on `as_of_date`.
-#'   * `salary_col` (`"gross_salary_lcu"`): pay. Picks each retiree's main
+#'   * `salary_cols` (`"gross_salary_lcu"`): pay. Picks each retiree's main
 #'     contract, is what pay-based pensions are worked out from, and is set to
 #'     0 on the contracts that close.
 #'   * `contract_type_col` (`"contract_type"`): closing contracts become
@@ -72,7 +72,7 @@
 #'   * `contract_dt`: the contracts, with the retirees' contracts closed.
 #'   * `personnel_dt`: the people, with retirees marked `"pensioner"`.
 #'   * `retirees_dt`: one row per retiree, with their main contract's columns,
-#'     `salary_col` (their pay on all their contracts added up: what the pension
+#'     `salary_cols` (their pay on all their contracts added up: what the pension
 #'     is worked out from, and what leaves the wage bill), `age`,
 #'     `tenure_years`, the pension parameters applied to them, and `pension`.
 #'     No rows when nobody retires.
@@ -158,7 +158,7 @@ simulate_retirement <- function(contract_dt,
                       "flat_amount", "pension_rate", "pension_formula")
   resolved <- resolve_policy_table(policy_params$pension, retirees_dt, pension_params)
   for (p in names(resolved)) data.table::set(retirees_dt, j = p, value = resolved[[p]])
-  data.table::set(retirees_dt, j = "pension", value = compute_pension(retirees_dt, cols$salary_col))
+  data.table::set(retirees_dt, j = "pension", value = compute_pension(retirees_dt, cols$salary_cols))
 
   # 5. Close the retirees' contracts and mark them as pensioners (in place)
   update_contracts_for_retirees(contract_dt = contract_dt, retirees_dt = retirees_dt,

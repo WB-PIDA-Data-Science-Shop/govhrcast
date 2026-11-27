@@ -29,7 +29,7 @@
 #'
 #' @details
 #' **Wage bill measurement**: \code{wage_bill_start} and \code{wage_bill_end}
-#' are computed via an internal helper that sums \code{salary_col} over the
+#' are computed via an internal helper that sums \code{salary_cols} over the
 #' contract rows on the payroll -- rows with \code{contract_type} of
 #' \code{"pensioner"} or \code{"inactive"} and rows with a missing salary are
 #' excluded, while a blank contract type counts as staff.  Unlike
@@ -75,7 +75,7 @@
 #'   \code{\link{movement_policy_template}}), or a status-quo hiring policy
 #'   with \code{squorate_dt} filled in (from
 #'   \code{\link{estimate_historical_hiring_rates}}).
-#'   \code{simulate_horizon()} does all of this for you.  When allowances are modelled, \code{salary_col} should be base
+#'   \code{simulate_horizon()} does all of this for you.  When allowances are modelled, \code{salary_cols} should be base
 #'   pay, not a gross figure that already includes allowances -- see
 #'   \code{\link{simulate_allowances}}.
 #' @param allowance_dt data.table or \code{NULL}.  Accumulated allowance
@@ -93,7 +93,7 @@
 #'   so allowances grow in the same year as pay.  Default \code{0}.
 #' @param column_spec_args Column names, from \code{\link{define_column_spec}()}.  Change only
 #'   the ones that differ from the \code{govhr} defaults, e.g.
-#'   \code{define_column_spec(salary_col = "base_salary_lcu")}.  See
+#'   \code{define_column_spec(salary_cols = "base_salary_lcu")}.  See
 #'   \code{\link{define_column_spec}} for the keys and defaults.  Here,
 #'   \code{age_col} and \code{tenure_col} are the columns aged each period;
 #'   \code{NULL} leaves that column as it is.
@@ -210,10 +210,10 @@ simulate_scenario <- function(contract_dt,
 
   .check_column_spec(column_spec_args)
   .check_spec_columns(contract_dt, personnel_dt, column_spec_args, required = list(
-    contract_dt = c("personnel_id_col", "contract_type_col", "salary_col")
+    contract_dt = c("personnel_id_col", "contract_type_col", "salary_cols")
   ))
   personnel_id_col  <- column_spec_args$personnel_id_col
-  salary_col        <- column_spec_args$salary_col
+  salary_col        <- column_spec_args$salary_cols
   contract_type_col <- column_spec_args$contract_type_col
   status_col        <- column_spec_args$status_col
   age_col           <- column_spec_args$age_col
@@ -672,7 +672,7 @@ simulate_scenario <- function(contract_dt,
 #' ## How the wage bill is measured
 #'
 #' \code{wage_bill_start}/\code{wage_bill_end} are the sum of
-#' \code{salary_col} over contracts that are not \code{"pensioner"} or
+#' \code{salary_cols} over contracts that are not \code{"pensioner"} or
 #' \code{"inactive"} and have a salary.  Pension costs are \emph{never}
 #' included -- they are tracked separately in \code{$pensioner_register}.
 #'
@@ -682,7 +682,7 @@ simulate_scenario <- function(contract_dt,
 #'   \item \strong{Pensioner:} a contract row is a pension if its
 #'     \code{contract_type} is \code{"pensioner"} or the person's
 #'     \code{employment_status} is \code{"pensioner"}.  The amount in
-#'     \code{salary_col} is the pension, and several rows add up.  A pensioner
+#'     \code{salary_cols} is the pension, and several rows add up.  A pensioner
 #'     with no amount stays on the register with a blank, and you get a message
 #'     giving the count.  Every other row is staff, so someone with a pension
 #'     and a working contract is on the register and on the payroll.
@@ -720,7 +720,7 @@ simulate_scenario <- function(contract_dt,
 #'   snapshots as \code{contract_dt}.
 #' @param salary_scale_dt data.table.  Pay table: one row per group, the
 #'   group columns plus a numeric column with the same name as
-#'   \code{salary_col}.  Used to set the pay of new hires, and of movers
+#'   \code{salary_cols}.  Used to set the pay of new hires, and of movers
 #'   when a movement policy uses \code{salary_update_rule = "scale"}.  Must
 #'   include every group column used by \code{movement_policy} and
 #'   \code{hiring_policy}.  Grows each year by \code{salary_growth_rate}.
@@ -734,7 +734,7 @@ simulate_scenario <- function(contract_dt,
 #'   \code{design_retirement_policy_status_quo(pension = pension_db(accrual_rate = 0.02, max_years = 35, replacement_cap = 0.80))}.
 #'   Staff retire at the rates observed in the panel for their age, and ages
 #'   above the oldest age with a rate take that age's rate.  They get a
-#'   defined-benefit pension of 2% of \code{salary_col} (on all their contracts) per year of
+#'   defined-benefit pension of 2% of \code{salary_cols} (on all their contracts) per year of
 #'   service, counting at most 35 years and paying at most 80% of salary.
 #'   There is no mandatory retirement age -- use
 #'   \code{\link{design_retirement_policy_mandatory}()} to add one.  Needs at
@@ -784,7 +784,7 @@ simulate_scenario <- function(contract_dt,
 #'   \code{\link{allowance_policy_helpers}}.  Default \code{NULL}: allowances
 #'   are not modelled.
 #'
-#'   \strong{When allowances are modelled, \code{salary_col} should be base
+#'   \strong{When allowances are modelled, \code{salary_cols} should be base
 #'   pay} (e.g. \code{"base_salary_lcu"}), not a gross salary that already
 #'   includes allowances -- otherwise allowances are counted twice.  See
 #'   \code{\link{simulate_allowances}}.  The allowance ledger is returned in
@@ -811,7 +811,7 @@ simulate_scenario <- function(contract_dt,
 #'   \code{\link{define_column_spec}()}.  The default reads the \code{govhr}
 #'   harmonized names, so harmonized data need nothing here.  Change only the
 #'   ones that differ, e.g.
-#'   \code{define_column_spec(salary_col = "base_salary_lcu")}.
+#'   \code{define_column_spec(salary_cols = "base_salary_lcu")}.
 #' @param output_control_args How to label this run and what to return, from
 #'   \code{\link{define_output_control}()}.  The default leaves the run unlabelled
 #'   and returns no person-level microdata.  Change only what differs, e.g.
@@ -929,7 +929,7 @@ simulate_scenario <- function(contract_dt,
 #'     bra_hrmis_allowance, hist_c, group_cols = "est_id", baseline_date = sim_start
 #'   ),
 #'   salary_growth_rate  = 0.03,
-#'   column_spec_args    = define_column_spec(salary_col = "base_salary_lcu"),
+#'   column_spec_args    = define_column_spec(salary_cols = "base_salary_lcu"),
 #'   output_control_args = define_output_control(scenario_name = "Status quo",
 #'                                               is_baseline = TRUE),
 #'   seed = 1L
@@ -952,7 +952,7 @@ simulate_scenario <- function(contract_dt,
 #'   hiring_policy     = design_hiring_policy_flow(replacement_rate = 0.5,
 #'                                                group_cols = "est_id"),
 #'   salary_growth_rate  = 0.03,
-#'   column_spec_args    = define_column_spec(salary_col = "base_salary_lcu"),
+#'   column_spec_args    = define_column_spec(salary_cols = "base_salary_lcu"),
 #'   output_control_args = define_output_control(
 #'     scenario_name = "Retire at 65, replace half"
 #'   ),

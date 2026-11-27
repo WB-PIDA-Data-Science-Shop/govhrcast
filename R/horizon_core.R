@@ -180,7 +180,7 @@ compute_inflation_effect <- function(pre_cola_wage_bill, growth_rate) {
       personnel_id_col = personnel_id_col,
       contract_id_col  = column_spec_args$contract_id_col,
       start_date_col   = column_spec_args$start_date_col,
-      salary_col       = column_spec_args$salary_col
+      salary_col       = column_spec_args$salary_cols
     )[, keep, with = FALSE]
   }
   data.table::rbindlist(list(retired, exited), use.names = TRUE)
@@ -598,7 +598,7 @@ prepare_horizon_inputs <- function(contract_dt,
   # The columns this function reads itself; the modules take the whole spec
   personnel_id_col  <- column_spec_args$personnel_id_col
   ref_date_col      <- column_spec_args$ref_date_col
-  salary_col        <- column_spec_args$salary_col
+  salary_col        <- column_spec_args$salary_cols
   contract_type_col <- column_spec_args$contract_type_col
   age_col           <- column_spec_args$age_col
   tenure_col        <- column_spec_args$tenure_col

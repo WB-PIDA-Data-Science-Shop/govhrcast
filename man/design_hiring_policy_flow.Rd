@@ -24,7 +24,7 @@ overall (ungrouped) policy.}
 
 \item{salary_scale}{data.table or \code{NULL} (default).  Salary scale
 for new hires, keyed on \code{group_cols} plus a numeric column with the
-same name as \code{salary_col}.  With no \code{group_cols}, one row.
+same name as \code{salary_cols}.  With no \code{group_cols}, one row.
 When \code{NULL} and called through \code{\link{simulate_horizon}},
 automatically derived from its \code{salary_scale_dt} argument -- this
 only happens inside \code{simulate_horizon()}; standalone

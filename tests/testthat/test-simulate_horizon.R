@@ -2537,7 +2537,7 @@ run_sq_hiring <- function(contract_dt, personnel_dt, hiring_policy, d) {
   suppressMessages(simulate_horizon(
     contract_dt, personnel_dt, salary_scale_dt = d$scale, n_periods = 2L,
     baseline_date = d$start, retirement_policy = NULL, hiring_policy = hiring_policy,
-    column_spec_args = define_column_spec(salary_col = "base_salary_lcu")))
+    column_spec_args = define_column_spec(salary_cols = "base_salary_lcu")))
 }
 
 test_that("status-quo hiring stops with a clear error when its rates cannot be estimated", {

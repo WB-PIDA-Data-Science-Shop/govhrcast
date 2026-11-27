@@ -3,6 +3,10 @@
 * Initial CRAN submission.
 ## Breaking changes
 
+- `define_column_spec()`: `salary_col` is renamed `salary_cols`, ahead of letting
+  the wage bill add up several pay columns. For now it still takes one column.
+- `prepare_salary_scale()` is renamed `estimate_baseline_salary_scale()`, to match
+  `estimate_baseline_allowance_scale()`. It works as before.
 - `column_spec_args` now comes from the new `define_column_spec()`, for example
   `define_column_spec(salary_col = "base_salary_lcu")`. A plain list such as
   `list(salary_col = "base_salary_lcu")` now stops with an error that points to it.

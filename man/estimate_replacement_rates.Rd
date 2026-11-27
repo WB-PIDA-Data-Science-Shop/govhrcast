@@ -28,7 +28,7 @@ group by whole years of age, cut the age column afterwards. Default
 \code{NULL}: no groups.}
 
 \item{column_spec_args}{Column names, from \code{\link[=define_column_spec]{define_column_spec()}}. Keys read:
-\code{personnel_id_col}, \code{ref_date_col}, \code{status_col}, \code{salary_col}; with a
+\code{personnel_id_col}, \code{ref_date_col}, \code{status_col}, \code{salary_cols}; with a
 contract column in \code{group_cols}, also \code{contract_id_col} and
 \code{start_date_col} (to find the main contract).}
 }

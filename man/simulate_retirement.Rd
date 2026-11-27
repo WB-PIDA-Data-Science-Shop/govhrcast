@@ -60,7 +60,7 @@ The returned tables keep your names. Keys used here (default in brackets):
 \item \code{ref_date_col} (\code{"ref_date"}): the snapshot date of a panel.
 \item \code{start_date_col}, \code{end_date_col} (\code{"start_date"}, \code{"end_date"}): which
 contracts are active; retiring contracts end on \code{as_of_date}.
-\item \code{salary_col} (\code{"gross_salary_lcu"}): pay. Picks each retiree's main
+\item \code{salary_cols} (\code{"gross_salary_lcu"}): pay. Picks each retiree's main
 contract, is what pay-based pensions are worked out from, and is set to
 0 on the contracts that close.
 \item \code{contract_type_col} (\code{"contract_type"}): closing contracts become
@@ -78,7 +78,7 @@ retired, total and average pension, average age and tenure.
 \item \code{contract_dt}: the contracts, with the retirees' contracts closed.
 \item \code{personnel_dt}: the people, with retirees marked \code{"pensioner"}.
 \item \code{retirees_dt}: one row per retiree, with their main contract's columns,
-\code{salary_col} (their pay on all their contracts added up: what the pension
+\code{salary_cols} (their pay on all their contracts added up: what the pension
 is worked out from, and what leaves the wage bill), \code{age},
 \code{tenure_years}, the pension parameters applied to them, and \code{pension}.
 No rows when nobody retires.

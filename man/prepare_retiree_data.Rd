@@ -32,11 +32,11 @@ when filling \code{NA} values.}
 (\code{define_column_spec()}), in the caller's column names. Keys read:
 \code{personnel_id_col}, \code{birth_date_col}, \code{contract_id_col},
 \code{start_date_col}, \code{end_date_col}, \code{contract_type_col},
-and \code{salary_col} (picks the primary contract; the pension wage base).}
+and \code{salary_cols} (picks the primary contract; the pension wage base).}
 }
 \value{
 data.table.  One row per retiree with all primary contract columns,
-\code{salary_col} holding their pay on all contracts added up (blank only if
+\code{salary_cols} holding their pay on all contracts added up (blank only if
 every contract is blank), plus \code{age} and \code{tenure_years}.
 Returns an empty \code{data.table()} (zero rows, no columns) when
 \code{eligibility_dt} contains no retirees.
@@ -47,7 +47,7 @@ salary and contract information required for pension formula evaluation.
 Fills any \code{NA} age or tenure values (e.g. when the data hold no tenure
 column, so \code{select_retirees()} left \code{tenure_years} blank) from the
 source data, and selects one primary contract per retiree via
-\code{\link{get_primary_contract}}.  Their \code{salary_col} is then replaced
+\code{\link{get_primary_contract}}.  Their \code{salary_cols} is then replaced
 by their pay on all their active contracts added up, because a retiree leaves
 every job they hold.  Their other columns come from the main contract.
 }

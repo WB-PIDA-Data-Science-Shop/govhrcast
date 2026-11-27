@@ -10,7 +10,7 @@ define_column_spec(
   ref_date_col = "ref_date",
   start_date_col = "start_date",
   end_date_col = "end_date",
-  salary_col = "gross_salary_lcu",
+  salary_cols = "gross_salary_lcu",
   contract_type_col = "contract_type",
   status_col = "employment_status",
   age_col = "age",
@@ -33,9 +33,9 @@ the returned microdata. Default \code{"ref_date"}.}
 \item{start_date_col, end_date_col}{Strings. When a contract starts and ends.
 Defaults \code{"start_date"} and \code{"end_date"}.}
 
-\item{salary_col}{String. The salary the wage bill is measured in. A pay table
-such as \code{salary_scale_dt} must have a column of the same name. Default
-\code{"gross_salary_lcu"}.}
+\item{salary_cols}{String. The salary column the wage bill is measured in. A
+pay table such as \code{salary_scale_dt} must have a column of the same name.
+Default \code{"gross_salary_lcu"}. For now this is a single column.}
 
 \item{contract_type_col}{String. The contract type, which says who is on the
 payroll and who holds a pension. Default \code{"contract_type"}.}
@@ -98,11 +98,11 @@ if \code{column_spec_args} did not come from here, for example a plain \code{lis
 }
 \examples{
 # Harmonized data: nothing to name
-define_column_spec()$salary_col
+define_column_spec()$salary_cols
 
 # Name only what differs; everything else keeps its default
-spec <- define_column_spec(salary_col = "base_salary_lcu")
-spec$salary_col
+spec <- define_column_spec(salary_cols = "base_salary_lcu")
+spec$salary_cols
 spec$personnel_id_col
 
 # A table whose person ID has another name. The template has one row for each

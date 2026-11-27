@@ -397,6 +397,35 @@ test_that("simulate_retirement: group-level accrual_rate via policy_table produc
   expect_true(p_B > p_A)
 })
 
+test_that("simulate_retirement stops when the rule table has two rows for one group", {
+  # Teachers listed twice used to give each teacher two thresholds, so everyone
+  # after the first teacher was tested against someone else's: the 66-year-old
+  # nurse met 72 instead of 65 and did not retire.
+  contract_dt <- data.table::data.table(
+    personnel_id     = c("P1", "P2", "P3", "P4"),
+    contract_id      = c("C1", "C2", "C3", "C4"),
+    start_date       = as.Date("1990-01-01"),
+    end_date         = as.Date(NA),
+    contract_type    = "perm",
+    gross_salary_lcu = 5000,
+    occupation       = c("teacher", "nurse", "teacher", "police")
+  )
+  personnel_dt <- data.table::data.table(
+    personnel_id      = c("P1", "P2", "P3", "P4"),
+    age               = c(71, 66, 58, 62),
+    employment_status = "active"
+  )
+  rule <- retirement_rule_age(75, group_cols = "occupation",
+                              policy_table = data.table::data.table(
+                                occupation = c("teacher", "teacher", "nurse"),
+                                min_age    = c(70, 72, 65)))
+  expect_error(
+    simulate_retirement(contract_dt, personnel_dt, as.Date("2025-01-01"),
+                        design_retirement_policy_eligibility(rule, pension_flat(1000))),
+    "more than one row for the same occupation.*teacher"
+  )
+})
+
 # =============================================================================
 # simulate_retirement() - status-quo rates, with and without a mandatory rule
 # =============================================================================

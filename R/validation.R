@@ -75,6 +75,40 @@ validate_columns_exist <- function(dt, colnames, varname) {
   return(invisible(TRUE))
 }
 
+#' Validate a Policy Table Has One Row per Group
+#'
+#' @description
+#' A policy table (rates, targets, thresholds) gives each group one value. A
+#' group listed twice gets two: a lookup join then returns two rows for it,
+#' and whatever is done per row (hiring, letting go, testing a threshold) is
+#' done twice or lands on the wrong row. With no \code{group_cols} the whole
+#' workforce is one group, so the table must have a single row.
+#'
+#' @param dt data.table. The policy table.
+#' @param group_cols Character vector of the columns that name a group, or
+#'   \code{NULL} for one group covering everyone.
+#' @param varname Character. The table's name, for the error message.
+#'
+#' @return Invisible \code{TRUE} if valid; stops with an error naming the first
+#'   repeated group otherwise.
+#' @keywords internal
+validate_one_row_per_group <- function(dt, group_cols, varname) {
+  if (length(group_cols) == 0L) {
+    if (nrow(dt) > 1L)
+      stop(varname, " must have one row when group_cols is NULL (it has ", nrow(dt), ").",
+           call. = FALSE)
+    return(invisible(TRUE))
+  }
+  validate_columns_exist(dt, group_cols, varname)
+  if (anyDuplicated(dt, by = group_cols)) {
+    dup <- dt[duplicated(dt, by = group_cols), group_cols, with = FALSE][1L]
+    stop(varname, " has more than one row for the same ", paste(group_cols, collapse = " + "),
+         " (e.g. ", paste(unlist(dup, use.names = FALSE), collapse = " + "),
+         "). Keep one row per group.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 #' Validate Date Format
 #'
 #' @param date Object to validate
@@ -662,7 +696,7 @@ check_hiring_inputs <- function(contract_dt,
                                 policy_params,
                                 as_of_date,
                                 column_spec_args = define_column_spec()) {
-  salary_col <- column_spec_args$salary_col
+  salary_col <- column_spec_args$salary_cols
 
   # Validate data tables
   validate_datatable(contract_dt, "contract_dt")
@@ -715,6 +749,8 @@ check_hiring_inputs <- function(contract_dt,
         policy_params$group_cols,
         "replacement_rate"
       )
+      validate_one_row_per_group(policy_params$replacement_rate, policy_params$group_cols,
+                                 "replacement_rate")
     } else {
       # Scalar replacement_rate — 0 is valid (hiring policy active but zero flow)
       validate_positive_number(
@@ -747,6 +783,8 @@ check_hiring_inputs <- function(contract_dt,
         policy_params$group_cols,
         "stock_targets"
       )
+      validate_one_row_per_group(policy_params$stock_targets, policy_params$group_cols,
+                                 "stock_targets")
     }
   }
 
@@ -763,6 +801,7 @@ check_hiring_inputs <- function(contract_dt,
         call. = FALSE
       )
     }
+    validate_one_row_per_group(.rates, policy_params$group_cols, "squorate_dt")
   }
 
   # Validate salary_scale if provided
@@ -782,7 +821,7 @@ check_hiring_inputs <- function(contract_dt,
   # The columns this module reads
   .check_spec_columns(contract_dt, personnel_dt, column_spec_args, required = list(
     contract_dt  = c("personnel_id_col", "contract_id_col", "start_date_col",
-                     "end_date_col", "salary_col", "contract_type_col"),
+                     "end_date_col", "salary_cols", "contract_type_col"),
     personnel_dt = c("personnel_id_col", "status_col")
   ))
 
@@ -923,11 +962,11 @@ check_movement_inputs <- function(
   # The columns this module reads
   .check_spec_columns(contract_dt, personnel_dt, column_spec_args, required = list(
     contract_dt  = c("personnel_id_col", "contract_id_col", "start_date_col",
-                     "end_date_col", "salary_col", "contract_type_col"),
+                     "end_date_col", "salary_cols", "contract_type_col"),
     personnel_dt = c("personnel_id_col", "status_col")
   ))
 
-  .check_pay_column(salary_scale_dt, column_spec_args$salary_col, "salary_scale_dt")
+  .check_pay_column(salary_scale_dt, column_spec_args$salary_cols, "salary_scale_dt")
 
   return(invisible(TRUE))
 }
@@ -1033,9 +1072,9 @@ check_allowance_inputs <- function(contract_dt,
 #'   the returned microdata. Default `"ref_date"`.
 #' @param start_date_col,end_date_col Strings. When a contract starts and ends.
 #'   Defaults `"start_date"` and `"end_date"`.
-#' @param salary_col String. The salary the wage bill is measured in. A pay table
-#'   such as `salary_scale_dt` must have a column of the same name. Default
-#'   `"gross_salary_lcu"`.
+#' @param salary_cols String. The salary column the wage bill is measured in. A
+#'   pay table such as `salary_scale_dt` must have a column of the same name.
+#'   Default `"gross_salary_lcu"`. For now this is a single column.
 #' @param contract_type_col String. The contract type, which says who is on the
 #'   payroll and who holds a pension. Default `"contract_type"`.
 #' @param status_col String. The person's employment status, in the personnel
@@ -1082,11 +1121,11 @@ check_allowance_inputs <- function(contract_dt,
 #'
 #' @examples
 #' # Harmonized data: nothing to name
-#' define_column_spec()$salary_col
+#' define_column_spec()$salary_cols
 #'
 #' # Name only what differs; everything else keeps its default
-#' spec <- define_column_spec(salary_col = "base_salary_lcu")
-#' spec$salary_col
+#' spec <- define_column_spec(salary_cols = "base_salary_lcu")
+#' spec$salary_cols
 #' spec$personnel_id_col
 #'
 #' # A table whose person ID has another name. The template has one row for each
@@ -1106,7 +1145,7 @@ define_column_spec <- function(personnel_id_col  = "personnel_id",
                                ref_date_col      = "ref_date",
                                start_date_col    = "start_date",
                                end_date_col      = "end_date",
-                               salary_col        = "gross_salary_lcu",
+                               salary_cols       = "gross_salary_lcu",
                                contract_type_col = "contract_type",
                                status_col        = "employment_status",
                                age_col           = "age",
@@ -1133,7 +1172,15 @@ define_column_spec <- function(personnel_id_col  = "personnel_id",
 .check_column_spec <- function(spec) {
   if (!identical(names(spec), names(formals(define_column_spec)))) {
     stop("column_spec_args must come from define_column_spec(), e.g. ",
-         "define_column_spec(salary_col = \"base_salary_lcu\").", call. = FALSE)
+         "define_column_spec(salary_cols = \"base_salary_lcu\").", call. = FALSE)
+  }
+
+  # Temporary: every module still reads one salary column. Each stage that
+  # teaches a module to add several up lifts this for that module; it is
+  # gone once all of them can.
+  if (length(spec$salary_cols) > 1L) {
+    stop("Several salary columns are not supported yet: give one column in salary_cols.",
+         call. = FALSE)
   }
 
   for (key in names(spec)) {
@@ -1257,7 +1304,7 @@ define_output_control <- function(scenario_name    = NULL,
                                 required = list(
                                   contract_dt  = c("personnel_id_col", "contract_id_col",
                                                    "start_date_col", "end_date_col",
-                                                   "salary_col", "contract_type_col"),
+                                                   "salary_cols", "contract_type_col"),
                                   personnel_dt = c("personnel_id_col", "status_col",
                                                    "hire_date_col")
                                 )) {
@@ -1277,7 +1324,7 @@ define_output_control <- function(scenario_name    = NULL,
 #' Check That a Pay Table Holds the Pay Column
 #'
 #' A pay table gives the pay for each group in a column with the same name as
-#' \code{salary_col}. There is one salary column, for the table and the data.
+#' \code{salary_cols}. There is one salary column, for the table and the data.
 #'
 #' @param pay_table data.table.  The pay table.
 #' @param salary_col Character.  The pay column.
@@ -1287,7 +1334,7 @@ define_output_control <- function(scenario_name    = NULL,
 .check_pay_column <- function(pay_table, salary_col, table_name) {
   if (!salary_col %in% names(pay_table)) {
     stop(table_name, " must have a column named '", salary_col,
-         "', the same as salary_col, holding the pay for each group. ",
+         "', the same as salary_cols, holding the pay for each group. ",
          "It has: ", paste(names(pay_table), collapse = ", "), ".", call. = FALSE)
   }
   if (!is.numeric(pay_table[[salary_col]])) {

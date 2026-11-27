@@ -32,7 +32,7 @@ snapshots as \code{contract_dt}.}
 
 \item{salary_scale_dt}{data.table.  Pay table: one row per group, the
 group columns plus a numeric column with the same name as
-\code{salary_col}.  Used to set the pay of new hires, and of movers
+\code{salary_cols}.  Used to set the pay of new hires, and of movers
 when a movement policy uses \code{salary_update_rule = "scale"}.  Must
 include every group column used by \code{movement_policy} and
 \code{hiring_policy}.  Grows each year by \code{salary_growth_rate}.}
@@ -48,7 +48,7 @@ The default is the status quo:
 \code{design_retirement_policy_status_quo(pension = pension_db(accrual_rate = 0.02, max_years = 35, replacement_cap = 0.80))}.
 Staff retire at the rates observed in the panel for their age, and ages
 above the oldest age with a rate take that age's rate.  They get a
-defined-benefit pension of 2\% of \code{salary_col} (on all their contracts) per year of
+defined-benefit pension of 2\% of \code{salary_cols} (on all their contracts) per year of
 service, counting at most 35 years and paying at most 80\% of salary.
 There is no mandatory retirement age -- use
 \code{\link{design_retirement_policy_mandatory}()} to add one.  Needs at
@@ -102,7 +102,7 @@ starting snapshot) or \code{\link{design_allowance_policy_adjustment}}
 \code{\link{allowance_policy_helpers}}.  Default \code{NULL}: allowances
 are not modelled.
 
-\strong{When allowances are modelled, \code{salary_col} should be base
+\strong{When allowances are modelled, \code{salary_cols} should be base
 pay} (e.g. \code{"base_salary_lcu"}), not a gross salary that already
 includes allowances -- otherwise allowances are counted twice.  See
 \code{\link{simulate_allowances}}.  The allowance ledger is returned in
@@ -134,7 +134,7 @@ separate choice, which marks a run as the scenario others are compared with.}
 \code{\link{define_column_spec}()}.  The default reads the \code{govhr}
 harmonized names, so harmonized data need nothing here.  Change only the
 ones that differ, e.g.
-\code{define_column_spec(salary_col = "base_salary_lcu")}.}
+\code{define_column_spec(salary_cols = "base_salary_lcu")}.}
 }
 \value{
 A named list:

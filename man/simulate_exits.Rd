@@ -18,7 +18,7 @@ simulate_exits(
 \strong{govhr} harmonized format.
 
 At a minimum, this table must contain the columns identified by
-\code{personnel_id_col}, \code{end_date_col}, \code{contract_type_col}, and \code{salary_col}
+\code{personnel_id_col}, \code{end_date_col}, \code{contract_type_col}, and \code{salary_cols}
 in \code{column_spec_args}.
 
 This table should be a single-period snapshot. When called through
@@ -74,7 +74,7 @@ projection period. Used to stamp exit dates onto closed contracts.}
 \item{column_spec_args}{What your columns are called, from \code{\link[=define_column_spec]{define_column_spec()}},
 so the function can read your data as it is. Change only the names that
 differ from the \strong{govhr} harmonized defaults; for example
-\code{define_column_spec(personnel_id_col = "pid", salary_col = "bruto")}.
+\code{define_column_spec(personnel_id_col = "pid", salary_cols = "bruto")}.
 Your names are used
 throughout, so the returned tables keep them, and you write the same names
 in \code{group_cols}, \code{policy_table} and \code{exit_strategy}. The same spec can be
@@ -86,7 +86,7 @@ Keys used here (default in brackets):
 \item \code{contract_type_col} (\code{"contract_type"}): only types in \code{active_types}, or
 a blank type (which is missing data), can exit; their contracts become
 \code{"inactive"}.
-\item \code{salary_col} (\code{"gross_salary_lcu"}): pay column, added up per person to
+\item \code{salary_cols} (\code{"gross_salary_lcu"}): pay column, added up per person to
 give the savings from exits.
 \item \code{end_date_col} (\code{"end_date"}): contract end date. Exiting employees'
 contracts get \code{as_of_date}.

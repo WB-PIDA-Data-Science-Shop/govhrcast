@@ -130,7 +130,7 @@ compute_time_in_grade <- function(contract_dt,
       personnel_id_col = personnel_id_col,
       contract_id_col = column_spec_args$contract_id_col,
       start_date_col = start_date_col,
-      salary_col = column_spec_args$salary_col
+      salary_col = column_spec_args$salary_cols
     )
 
     tig_dt <- primary[, c(personnel_id_col, start_date_col), with = FALSE]
@@ -174,7 +174,7 @@ compute_time_in_grade <- function(contract_dt,
 #'   \code{define_column_spec(personnel_id_col = "emp_id")}.  Keys read
 #'   here: \code{personnel_id_col}, \code{ref_date_col}, \code{start_date_col},
 #'   \code{end_date_col}, \code{contract_type_col},
-#'   \code{contract_id_col}, \code{salary_col}.
+#'   \code{contract_id_col}, \code{salary_cols}.
 #'
 #' @return data.table with columns:
 #'   \describe{
@@ -207,7 +207,7 @@ estimate_historical_movement_rates <- function(contract_dt,
   personnel_id_col <- cols$personnel_id_col
   ref_date_col <- cols$ref_date_col
   needed_cols <- unique(c(ref_date_col, personnel_id_col, group_cols,
-                          cols$contract_id_col, cols$salary_col,
+                          cols$contract_id_col, cols$salary_cols,
                           cols$start_date_col, cols$end_date_col, cols$contract_type_col))
 
   missing_cols <- setdiff(needed_cols, names(contract_dt))
@@ -238,7 +238,7 @@ estimate_historical_movement_rates <- function(contract_dt,
     personnel_id_col = personnel_id_col,
     contract_id_col  = cols$contract_id_col,
     start_date_col   = cols$start_date_col,
-    salary_col       = cols$salary_col,
+    salary_col       = cols$salary_cols,
     snapshot_col     = ref_date_col
   )
   states <- main_contracts[, c(personnel_id_col, ref_date_col, group_cols), with = FALSE]
