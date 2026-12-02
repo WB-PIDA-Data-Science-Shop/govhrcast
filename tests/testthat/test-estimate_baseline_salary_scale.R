@@ -29,9 +29,7 @@ test_that("one row per group, from the baseline snapshot's staff only", {
 
 test_that("arguments after fn are passed on to it", {
   dt <- scale_fixture()
-  # Without na.rm, the blank pay makes G1's mean blank
-  expect_true(is.na(estimate_baseline_salary_scale(dt, "2021-01-01", "paygrade", mean)[paygrade == "G1", gross_salary_lcu]))
-  q75 <- estimate_baseline_salary_scale(dt, "2021-01-01", "paygrade", stats::quantile,
+  q75 <-estimate_baseline_salary_scale(dt, "2021-01-01", "paygrade", stats::quantile,
                               probs = 0.75, na.rm = TRUE, names = FALSE)
   expect_equal(q75[paygrade == "G1", gross_salary_lcu], 250)
 })
@@ -76,4 +74,60 @@ test_that("the caller's table is not changed", {
   before <- copy(dt)
   estimate_baseline_salary_scale(dt, "2021-01-01", "paygrade", mean, na.rm = TRUE)
   expect_identical(dt, before)
+})
+
+# Pay in two salary columns: base pay and a seniority bonus. At 2021 G1's staff
+# get a bonus of 5, 15 and blank; G2's gets 20. The pension and the inactive
+# contract's 999 must be ignored.
+two_col_fixture <- function() {
+  dt <- setnames(scale_fixture(), "gross_salary_lcu", "base_salary_lcu")
+  dt[, seniority_lcu := c(1, 1, 5, 15, NA, 20, 999, 999)]
+  dt[]
+}
+two_cols <- define_column_spec(salary_cols = c("base_salary_lcu", "seniority_lcu"))
+
+test_that("with several salary columns, salary_col says which one to summarise", {
+  out <- estimate_baseline_salary_scale(two_col_fixture(), "2021-01-01", "paygrade", mean,
+                                        salary_col = "seniority_lcu", na.rm = TRUE,
+                                        column_spec_args = two_cols)
+  expect_identical(names(out), c("paygrade", "seniority_lcu"))
+  expect_equal(out[order(paygrade), seniority_lcu], c(10, 20))
+})
+
+test_that("with several salary columns and no salary_col, it stops rather than pick one", {
+  expect_error(estimate_baseline_salary_scale(two_col_fixture(), "2021-01-01", "paygrade", mean,
+                                              column_spec_args = two_cols),
+               "name the one to summarise in salary_col")
+})
+
+test_that("salary_col must be one of salary_cols", {
+  expect_error(estimate_baseline_salary_scale(two_col_fixture(), "2021-01-01", "paygrade", mean,
+                                              salary_col = "paygrade", column_spec_args = two_cols),
+               "Invalid salary_col: 'paygrade'")
+})
+
+test_that("a blank salary column counts as 0 for staff paid in another, as in the wage bill", {
+  dt <- fread(text = "
+personnel_id,contract_id,ref_date,paygrade,contract_type,base_salary_lcu,seniority_lcu
+A,A1,2021-01-01,G1,permanent,100,6
+C,C1,2021-01-01,G1,permanent,300,
+B,B1,2021-01-01,G2,permanent,,20
+")
+  dt[, ref_date := as.Date(ref_date)]
+  summarise <- function(col) estimate_baseline_salary_scale(
+    dt, "2021-01-01", "paygrade", mean, salary_col = col, column_spec_args = two_cols)[order(paygrade)]
+  expect_equal(summarise("seniority_lcu")$seniority_lcu, c((6 + 0) / 2, 20))
+  expect_equal(summarise("base_salary_lcu")$base_salary_lcu, c(200, 0))
+})
+
+test_that("staff with no pay recorded are left out, without needing na.rm", {
+  # D has blank pay: missing data, not a pay of 0, so G1 is (100 + 300) / 2
+  out <- estimate_baseline_salary_scale(scale_fixture(), "2021-01-01", "paygrade", mean)
+  expect_equal(out[order(paygrade), gross_salary_lcu], c(200, 50))
+})
+
+test_that("an argument for fn given by position, not name, reaches fn", {
+  q75 <- estimate_baseline_salary_scale(scale_fixture(), "2021-01-01", "paygrade",
+                                        stats::quantile, 0.75, names = FALSE)
+  expect_equal(q75[paygrade == "G1", gross_salary_lcu], 250)
 })

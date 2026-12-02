@@ -98,19 +98,20 @@ update_personnel_for_exits <- function(personnel_dt,
 #'
 #' @description
 #' Returns the wage-bill reduction from non-retirement exits as a positive
-#' number (savings).  Mirrors \code{compute_exit_effect()} in
-#' \code{retirement_core.R}.
+#' number (savings): every salary column added up over everyone who left, a
+#' blank part counting as 0.  Mirrors \code{compute_exit_effect()} in
+#' \code{horizon_core.R}.
 #'
 #' @param exits_dt data.table or \code{NULL}.  Table returned by
-#'   \code{compute_status_quo_exits()} after the salary join.
-#' @param salary_col Character.  Name of the salary column.  Default
+#'   \code{compute_status_quo_exits()} after the salary join: one row per
+#'   leaver, each salary column summed over their contracts.
+#' @param salary_cols Character.  The salary columns, added up.  Default
 #'   \code{"gross_salary_lcu"}.
 #'
 #' @return Numeric scalar.
 #' @keywords internal
 compute_non_retirement_exit_effect <- function(exits_dt,
-                                                salary_col = "gross_salary_lcu") {
-  if (is.null(exits_dt) || nrow(exits_dt) == 0L) return(0)
-  if (!salary_col %in% names(exits_dt))           return(0)
-  sum(exits_dt[[salary_col]], na.rm = TRUE)
+                                               salary_cols = "gross_salary_lcu") {
+  # Every salary column the leavers have, a blank adding 0
+  .sum_pay(exits_dt, salary_cols)
 }

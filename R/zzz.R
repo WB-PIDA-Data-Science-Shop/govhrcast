@@ -97,6 +97,7 @@ utils::globalVariables(c(
   "age_at_ret",
   "age_at_retirement",
   "i.age_at_ret",
+  ".row_pay_",              # a row's salary columns added up (pension seeding, main contract, wage_based)
   "pension_amount",
   "salary",
   "custom_eligible",

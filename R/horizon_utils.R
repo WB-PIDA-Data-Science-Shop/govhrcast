@@ -44,6 +44,42 @@
   invisible(NULL)
 }
 
+#' Say What Share of Gross Pay the Salary Columns Cover
+#'
+#' @description
+#' When the data holds `gross_salary_lcu` (total pay, in govhr's dictionary) but
+#' the salary columns are other columns, any pay in neither them nor the
+#' simulated allowances is left out of the wage bill. Called once by
+#' `prepare_horizon_inputs()`, this prints a message giving the share of gross
+#' pay on the payroll at the start that the salary columns add up to, so a
+#' short wage bill is seen rather than missed. Prints nothing when gross pay is
+#' a salary column, is not in the data, or is fully covered.
+#'
+#' @param contract_dt data.table. The contracts at the baseline date.
+#' @param contract_type_col Character. The contract type column, to find who is
+#'   on the payroll.
+#' @param salary_cols Character. The salary columns.
+#' @param simulate_allowances Logical. Whether an allowance policy is set; the
+#'   message then says the allowances may make up the rest.
+#'
+#' @return `NULL`, invisibly.
+#'
+#' @keywords internal
+.report_salary_cols_coverage <- function(contract_dt, contract_type_col, salary_cols,
+                                         simulate_allowances) {
+  gross <- "gross_salary_lcu"
+  if (!gross %in% names(contract_dt) || gross %in% salary_cols) return(invisible(NULL))
+  total   <- .active_wage_bill(contract_dt, contract_type_col, gross)
+  covered <- .active_wage_bill(contract_dt, contract_type_col, salary_cols)
+  if (total > 0 && covered < total) {
+    message("simulate_horizon: the salary columns (", paste(salary_cols, collapse = ", "),
+            ") add up to ", round(100 * covered / total, 1), "% of gross_salary_lcu at the ",
+            "start. The rest (allowances, other pay) is not in the wage bill",
+            if (simulate_allowances) " unless the allowance policy adds it" else "", ".")
+  }
+  invisible(NULL)
+}
+
 # Internal helper: the latest snapshot date that both tables hold, which is where
 # a projection starts when the caller names no date. Personnel may have no date
 # column, in which case the contract table decides. Stops if no date is found.

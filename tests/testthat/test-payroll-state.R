@@ -40,6 +40,14 @@ state_fixture <- function() {
 # The simulated years in returned microdata (it starts with the input up to start)
 projected <- function(dt) dt[ref_date > start]
 
+# Runs that simulate allowances use the fixture with its pay as base pay
+# (see helper-base-pay.R)
+as_base_pay <- function(d) {
+  rename_to_base_pay(d$c)
+  rename_to_base_pay(d$s)
+  d
+}
+
 horizon_run <- function(d, ..., n_periods = 1L) {
   simulate_horizon(d$c, d$p, d$s, n_periods = n_periods, baseline_date = start,
                    retirement_policy = NULL, seed = 1L,
@@ -124,7 +132,8 @@ test_that("staff with a blank contract type can exit", {
 
 test_that("staff with a blank contract type get allowances; pensioners and leavers do not", {
   allowance <- design_allowance_policy_adjustment(data.table(allowance_type = "a", amount = 10))
-  run <- suppressMessages(horizon_run(state_fixture(), allowance_policy = allowance))
+  run <- suppressMessages(horizon_run(as_base_pay(state_fixture()), allowance_policy = allowance,
+                                      column_spec_args = base_pay_spec))
   expect_equal(run$comparison$allowance_cost_end, 30)
 })
 
@@ -283,11 +292,12 @@ test_that("simulate_retirement does not retire someone only because they hold a 
 # -- Allowances --------------------------------------------------------------
 
 test_that("allowances grow in the same year as pay", {
-  d <- downsize_fixture()
+  d <- as_base_pay(downsize_fixture())
   allowance <- design_allowance_policy_adjustment(data.table(allowance_type = "a", amount = 10))
   cmp <- simulate_horizon(d$c, d$p, d$s, n_periods = 3L, baseline_date = start, seed = 1L,
                           retirement_policy = NULL, allowance_policy = allowance,
-                          salary_growth_rate = 0.10, allowance_growth_rate = 0.10)$comparison
+                          salary_growth_rate = 0.10, allowance_growth_rate = 0.10,
+                          column_spec_args = base_pay_spec)$comparison
   expect_equal(cmp$allowance_cost_start[1], 40)
   expect_equal(cmp$allowance_cost_end, 40 * 1.10^(1:3))
   expect_equal(cmp$allowance_cost_end / cmp$allowance_cost_end[1],
@@ -295,12 +305,12 @@ test_that("allowances grow in the same year as pay", {
 })
 
 test_that("the amount for unmatched groups grows too", {
-  d <- downsize_fixture()
+  d <- as_base_pay(downsize_fixture())
   allowance <- design_allowance_policy_adjustment(
     data.table(est_id = "E9", allowance_type = "a", amount = 10),
     group_cols = "est_id", unmatched_amount = 5)
   cmp <- simulate_horizon(d$c, d$p, d$s, n_periods = 2L, baseline_date = start, seed = 1L,
                           retirement_policy = NULL, allowance_policy = allowance,
-                          allowance_growth_rate = 0.10)$comparison
+                          allowance_growth_rate = 0.10, column_spec_args = base_pay_spec)$comparison
   expect_equal(cmp$allowance_cost_end, 4 * 5 * 1.10^(1:2))
 })

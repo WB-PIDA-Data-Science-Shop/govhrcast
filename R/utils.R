@@ -394,12 +394,144 @@ compute_tenure_panel <- function(contract_dt,
   if (all(is.na(pay))) NA_real_ else sum(as.numeric(pay), na.rm = TRUE)
 }
 
-# Wage bill: the pay on every contract row on the payroll (see .on_payroll()), so
-# a person with two contracts contributes both. Pensions are excluded: their cost
-# is tracked in pensioner_register. Used by simulate_scenario() (wage bill at the
-# start, before COLA and at the end).
-.active_wage_bill <- function(contract_dt, contract_type_col, salary_col) {
-  contract_dt[.on_payroll(get(contract_type_col)), sum(get(salary_col), na.rm = TRUE)]
+#' Add Up the Wage Bill
+#'
+#' @description
+#' The single place that decides what counts as payroll: the pay on every
+#' contract row on the payroll (see `.on_payroll()`), so a person with two
+#' contracts contributes both, with every salary column added up and a blank
+#' counting as 0. Pensions are excluded: their cost is tracked in
+#' `pensioner_register`. Used by [simulate_scenario()] (the wage bill at the
+#' start, before growth and at the end), by the allowance module, and to report
+#' the share of gross pay the salary columns cover.
+#'
+#' Adding up each column over the rows gives the same total as adding up each
+#' row's columns, so no row totals are needed.
+#'
+#' @param contract_dt data.table. The contracts.
+#' @param contract_type_col Character. The contract type column, to find who is
+#'   on the payroll.
+#' @param salary_cols Character. The salary columns to add up.
+#' @return Numeric. The wage bill; 0 when nobody is on the payroll.
+#' @keywords internal
+.active_wage_bill <- function(contract_dt, contract_type_col, salary_cols) {
+  contract_dt[.on_payroll(get(contract_type_col)),
+              sum(vapply(.SD, sum, numeric(1), na.rm = TRUE)), .SDcols = salary_cols]
+}
+
+#' Add Up the Salary Columns on Each Row
+#'
+#' @description
+#' Each row's total pay: its salary columns added up, a blank column counting as
+#' 0. The total is blank only when every column is blank, because no pay
+#' recorded is missing data, not a pay of 0 (the same rule as `.total_pay()`).
+#'
+#' @param dt data.table. Holds the salary columns.
+#' @param salary_cols Character. The salary columns, from
+#'   `column_spec_args$salary_cols`.
+#' @return Numeric vector, one value per row of `dt`.
+#' @keywords internal
+.sum_salary_cols <- function(dt, salary_cols) {
+  cols  <- lapply(salary_cols, function(col) as.numeric(dt[[col]]))
+  total <- Reduce(`+`, lapply(cols, data.table::fcoalesce, 0))   # a blank adds 0
+  # a row with every column blank has no pay recorded, not a pay of 0
+  total[Reduce(`&`, lapply(cols, is.na))] <- NA
+  total
+}
+
+#' Add Up the Pay on a Set of Contracts
+#'
+#' @description
+#' The pay on a set of contracts as one number: every salary column the table
+#' has, added up over all its rows, a blank adding 0. Used for what hires cost
+#' and what leavers save.
+#'
+#' @param dt data.table or `NULL`. The contracts, or the people, holding pay.
+#' @param salary_cols Character. The salary columns, from
+#'   `column_spec_args$salary_cols`; any the table lacks are skipped.
+#' @return Numeric scalar; 0 when `dt` is `NULL`, has no rows, or holds none of
+#'   the salary columns.
+#' @keywords internal
+.sum_pay <- function(dt, salary_cols) {
+  if (is.null(dt) || nrow(dt) == 0L) return(0)
+  cols <- intersect(salary_cols, names(dt))
+  sum(vapply(cols, function(col) sum(dt[[col]], na.rm = TRUE), numeric(1)))
+}
+
+#' Paste Group Columns into One Key per Row
+#'
+#' @description
+#' Joins a row's values in `cols` with `"||"`, the form movement group keys
+#' take (e.g. `"E1||A"`). Comparing these keys as text lets a group held as a
+#' number on the contracts match the same group held as text in a pay table.
+#'
+#' @param dt data.table or list. Holds `cols`.
+#' @param cols Character. The group columns, in order.
+#' @return Character vector, one key per row of `dt`.
+#' @keywords internal
+.paste_keys <- function(dt, cols) {
+  do.call(paste, c(as.list(dt)[cols], sep = "||"))
+}
+
+#' Set Each Part of Pay from Its Own Pay Table
+#'
+#' @description
+#' Prices contracts from the pay tables: each salary column is looked up in its
+#' own table, on the policy's group columns that table holds, as they are on the
+#' contract. Groups are compared as text, so a group held as a number on the
+#' contracts matches the same group held as text in a table. A table's other
+#' columns are ignored, so a pay table can carry columns it does not price by;
+#' a table holding none of the group columns prices everyone the same, so it
+#' must have one row. Used for new hires and for movers. A contract whose group
+#' has no row in a table keeps what it had in that column (blank for a new
+#' hire, the old value for a mover), and the user is warned, naming the column.
+#'
+#' @param contract_dt data.table. The contracts; changed in place.
+#' @param salary_scales Named list of pay tables, one per salary column, as
+#'   `.make_salary_scales()` returns.
+#' @param rows Integer. The rows of `contract_dt` to price.
+#' @param group_cols Character or `NULL`. The policy's group columns, which the
+#'   contracts hold.
+#' @param who Character. Starts each message, so it names the module.
+#' @return `contract_dt`, with the salary columns set on `rows` as numbers (a
+#'   salary column it did not have is added). Stops, before any column changes,
+#'   when a table has more than one row for a group.
+#' @keywords internal
+.set_pay_from_scales <- function(contract_dt, salary_scales, rows, group_cols, who) {
+  keys <- lapply(salary_scales, function(tbl) intersect(group_cols, names(tbl)))
+  # One row per group in every table, checked before any column changes
+  for (col in names(salary_scales)) {
+    tbl <- salary_scales[[col]]
+    if (length(keys[[col]]) == 0L && nrow(tbl) > 1L) {
+      stop(who, ": the pay table for ", col, " has several rows but holds none of the group ",
+           "columns (", if (length(group_cols)) paste(group_cols, collapse = ", ") else "none",
+           "), so it must have one row.", call. = FALSE)
+    }
+    if (length(keys[[col]]) > 0L && anyDuplicated(tbl, by = keys[[col]])) {
+      dup <- unlist(tbl[duplicated(tbl, by = keys[[col]]), keys[[col]], with = FALSE][1L],
+                    use.names = FALSE)
+      stop(who, ": the pay table for ", col, " has several rows for the same ",
+           paste(keys[[col]], collapse = " + "), " (e.g. ", paste(dup, collapse = " + "),
+           "). Give it one row per group.", call. = FALSE)
+    }
+  }
+
+  for (col in names(salary_scales)) {
+    if (!col %in% names(contract_dt)) contract_dt[, (col) := NA_real_]
+    tbl <- salary_scales[[col]]
+    on_contract <- contract_dt[rows, keys[[col]], with = FALSE]
+    at <- if (length(keys[[col]]) == 0L) rep(1L, length(rows))
+          else match(.paste_keys(on_contract, keys[[col]]), .paste_keys(tbl, keys[[col]]))
+    vals <- as.numeric(tbl[[col]])[at]
+    if (anyNA(vals)) {
+      example <- unlist(on_contract[which(is.na(vals))[1L]], use.names = FALSE)
+      warning(who, ": ", sum(is.na(vals)), " contract(s) have no row in the pay table for ",
+              col, " (e.g. ", paste(example, collapse = " + "), "), so their ", col,
+              " is left as it was.", call. = FALSE)
+    }
+    contract_dt[rows, (col) := data.table::fcoalesce(vals, as.numeric(get(col)))]
+  }
+  contract_dt
 }
 
 # The contracts a policy covers, from those already known to be active. With no
@@ -461,7 +593,8 @@ get_active_contracts <- function(contract_dt,
 #' @description
 #' Deduplicates \code{contract_dt} to one row per person by applying a
 #' three-level priority rule: (1) latest \code{start_date}, (2) highest
-#' salary, (3) lowest \code{contract_id} (tie-break for determinism).
+#' total pay on the contract (the salary columns added up, a blank part counting
+#' as 0), (3) lowest \code{contract_id} (tie-break for determinism).
 #' Typically called on the output of \code{\link{get_active_contracts}} to
 #' obtain a unique primary contract per eligible employee.
 #'
@@ -476,9 +609,9 @@ get_active_contracts <- function(contract_dt,
 #'   (default: \code{"contract_id"}).
 #' @param start_date_col Character.  Contract start date column.
 #'   (default: \code{"start_date"}).
-#' @param salary_col Character.  Salary column for the second priority level
-#'   (highest salary wins when start dates are tied).
-#'   (default: \code{"gross_salary_lcu"}).
+#' @param salary_cols Character.  The salary columns; their total on each
+#'   contract is the second priority level (highest total pay wins when start
+#'   dates are tied).  (default: \code{"gross_salary_lcu"}).
 #' @param snapshot_col Character or \code{NULL}.  With panel data, the snapshot
 #'   date column, to get one main contract per person per snapshot.  With the
 #'   default, \code{NULL}, one per person.
@@ -494,19 +627,20 @@ get_primary_contract <- function(contract_dt,
                                  personnel_id_col = "personnel_id",
                                  contract_id_col = "contract_id",
                                  start_date_col = "start_date",
-                                 salary_col = "gross_salary_lcu",
+                                 salary_cols = "gross_salary_lcu",
                                  snapshot_col = NULL) {
 
-  # Sort a copy by priority: newest start, then highest salary, then lowest ID,
+  # Sort a copy by priority: newest start, then highest total pay, then lowest ID,
   # with blanks last. Then the first row per person is their main contract.
   contract_dt <- data.table::copy(contract_dt)
+  contract_dt[, .row_pay_ := .sum_salary_cols(contract_dt, salary_cols)]
   data.table::setorderv(
     contract_dt,
-    cols = c(start_date_col, salary_col, contract_id_col),
+    cols = c(start_date_col, ".row_pay_", contract_id_col),
     order = c(-1, -1, 1),
     na.last = TRUE
   )
-  unique(contract_dt, by = c(personnel_id_col, snapshot_col))
+  unique(contract_dt, by = c(personnel_id_col, snapshot_col))[, .row_pay_ := NULL][]
 }
 
 
@@ -969,13 +1103,15 @@ resolve_policy_table <- function(policy_params, working_dt, param_names) {
 #'
 #' @param pool_ids Character vector.  Candidate personnel IDs to select from.
 #' @param pool_dt data.table.  Table containing \code{personnel_id_col} and,
-#'   when \code{strategy} names a column, that ranking column.
+#'   when \code{strategy} names columns, those ranking columns.
 #' @param n_select Integer.  Number of IDs to select.  Capped at
 #'   \code{length(pool_ids)}.
-#' @param strategy Character.  Either \code{"random"}, or the name of a
-#'   numeric column in \code{pool_dt} to rank ascending (ties broken by
-#'   \code{max()} per ID, lowest values selected first).  Falls back to random
-#'   selection for any other value.
+#' @param strategy Character.  Either \code{"random"}, or the names of one or
+#'   more numeric columns in \code{pool_dt}, added up on each row (a blank
+#'   adding 0), to rank ascending: each ID by its largest row, lowest values
+#'   selected first, an ID blank on every row first of all.  Falls back to
+#'   random selection when a named column is not in \code{pool_dt} (callers
+#'   such as \code{simulate_exits()} check the names first).
 #' @param personnel_id_col Character.  Personnel identifier column name in
 #'   \code{pool_dt}.
 #'
@@ -995,7 +1131,7 @@ resolve_policy_table <- function(policy_params, working_dt, param_names) {
   # Random draws index into pool_ids rather than sample(pool_ids): for a single
   # numeric ID, sample(12345, 1) would draw from 1:12345 instead of returning
   # 12345. For two or more IDs this draws the same as sample(pool_ids, n).
-  if (strategy == "random") {
+  if (identical(strategy, "random")) {
     return(pool_ids[sample.int(length(pool_ids), n_select)])
   }
 
@@ -1005,12 +1141,14 @@ resolve_policy_table <- function(policy_params, working_dt, param_names) {
   # grouped caller), so ranking over pool_dt unfiltered would rank across
   # every group's candidates together and could return IDs outside pool_ids
   # entirely.
-  if (strategy %in% names(pool_dt)) {
-    primary <- pool_dt[
-      get(personnel_id_col) %in% pool_ids,
-      .(rank_val = max(get(strategy), na.rm = TRUE)),
-      by = c(personnel_id_col)
-    ]
+  # Several columns are added up on each row, a blank adding 0, then each
+  # person is ranked by their largest row.
+  if (all(strategy %in% names(pool_dt))) {
+    pool <- pool_dt[get(personnel_id_col) %in% pool_ids]
+    pool[, rank_val := .sum_salary_cols(pool, strategy)]
+    primary <- pool[, .(rank_val = max(rank_val, na.rm = TRUE)), by = c(personnel_id_col)]
+    # Someone blank on every row ranks first, as base max()'s -Inf always placed them
+    primary[is.na(rank_val), rank_val := -Inf]
     primary <- primary[order(rank_val)]
     return(head(primary[[personnel_id_col]], n_select))
   }

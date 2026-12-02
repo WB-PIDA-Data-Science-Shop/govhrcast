@@ -29,9 +29,13 @@ simulate_scenario(
 
 \item{personnel_dt}{data.table.  Single-snapshot personnel microdata.}
 
-\item{salary_scale_dt}{data.table.  Pay table used for movement and hiring
-salary assignment.  Not modified: the pay table grown by
-\code{salary_growth_rate} is returned as \code{$salary_scale_dt}.  None of
+\item{salary_scale_dt}{Pay table used for movement and hiring salary
+assignment: a data.table or data.frame with one salary column, or
+\code{\link{design_salary_scale}()}'s result with several.  Not modified:
+the pay table grown by \code{salary_growth_rate} is returned as
+\code{$salary_scale_dt}, in the form it was given (a single table as a
+data.table, or the list of tables), so it can be passed straight to the
+next period.  None of
 the tables passed in (\code{contract_dt}, \code{personnel_dt},
 \code{salary_scale_dt}, \code{pensioner_register}) is changed; the updated
 versions are returned.}
@@ -137,7 +141,9 @@ this back in as next period's \code{allowance_policy} to carry the
 growth forward (\code{simulate_horizon()} does this automatically).}
 \item{hiring_policy}{\code{hiring_policy} as supplied, with any
 \code{salary_scale} you passed in it grown by
-\code{salary_growth_rate} -- pass this back in as next period's
+\code{salary_growth_rate} in every salary column, in the form it was
+given (a single table as a data.table, or the list of tables) -- pass
+this back in as next period's
 \code{hiring_policy} so new hires keep up with pay
 (\code{simulate_horizon()} does this automatically).}
 }

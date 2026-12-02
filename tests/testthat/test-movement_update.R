@@ -374,7 +374,7 @@ test_that("update_state_with_movement errors on duplicate salary_scale keys", {
       policy_params = pp,
       as_of_date     = "2016-01-01"
     ),
-    "[Dd]uplicate"
+    "more than one row for the same paygrade"
   )
 })
 

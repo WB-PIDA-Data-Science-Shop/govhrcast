@@ -22,15 +22,20 @@ leaver; \code{0} hires no replacements. A data.table here requires
 defining hiring groups (e.g. \code{"est_id"}).  \code{NULL} for an
 overall (ungrouped) policy.}
 
-\item{salary_scale}{data.table or \code{NULL} (default).  Salary scale
-for new hires, keyed on \code{group_cols} plus a numeric column with the
-same name as \code{salary_cols}.  With no \code{group_cols}, one row.
-When \code{NULL} and called through \code{\link{simulate_horizon}},
-automatically derived from its \code{salary_scale_dt} argument -- this
-only happens inside \code{simulate_horizon()}; standalone
-\code{\link{simulate_hiring}} calls need it supplied directly.  Give pay
-at the start of the projection: \code{simulate_horizon()} grows it each
-year by \code{salary_growth_rate}, the same as \code{salary_scale_dt}.}
+\item{salary_scale}{The pay new hires start on, or \code{NULL} (default).
+With one salary column, a data.table or data.frame holding a numeric column
+with the same name as \code{salary_cols}; with several,
+\code{\link{design_salary_scale}()}'s result, one table per salary column.
+Each table is read on the \code{group_cols} columns it holds; one holding
+none of them must have one row.  It is checked in full when the run
+starts.  When \code{NULL} and called through \code{\link{simulate_horizon}},
+each of its pay tables (\code{salary_scale_dt}) is averaged down to the
+hiring groups it holds -- this only happens inside
+\code{simulate_horizon()}; standalone \code{\link{simulate_hiring}} calls
+need it supplied directly, or they stop when someone is hired.  Give pay
+at the start of the projection: \code{simulate_horizon()} grows every
+column each year by \code{salary_growth_rate}, the same as
+\code{salary_scale_dt}.}
 
 \item{unmatched_rate}{Number, 0 or more.  Replacement rate for groups that
 have leavers but no row in a \code{replacement_rate} table.  Default

@@ -43,9 +43,13 @@
 #'
 #' @param contract_dt data.table.  Single-snapshot contract microdata.
 #' @param personnel_dt data.table.  Single-snapshot personnel microdata.
-#' @param salary_scale_dt data.table.  Pay table used for movement and hiring
-#'   salary assignment.  Not modified: the pay table grown by
-#'   \code{salary_growth_rate} is returned as \code{$salary_scale_dt}.  None of
+#' @param salary_scale_dt Pay table used for movement and hiring salary
+#'   assignment: a data.table or data.frame with one salary column, or
+#'   \code{\link{design_salary_scale}()}'s result with several.  Not modified:
+#'   the pay table grown by \code{salary_growth_rate} is returned as
+#'   \code{$salary_scale_dt}, in the form it was given (a single table as a
+#'   data.table, or the list of tables), so it can be passed straight to the
+#'   next period.  None of
 #'   the tables passed in (\code{contract_dt}, \code{personnel_dt},
 #'   \code{salary_scale_dt}, \code{pensioner_register}) is changed; the updated
 #'   versions are returned.
@@ -141,7 +145,9 @@
 #'       growth forward (\code{simulate_horizon()} does this automatically).}
 #'     \item{hiring_policy}{\code{hiring_policy} as supplied, with any
 #'       \code{salary_scale} you passed in it grown by
-#'       \code{salary_growth_rate} -- pass this back in as next period's
+#'       \code{salary_growth_rate} in every salary column, in the form it was
+#'       given (a single table as a data.table, or the list of tables) -- pass
+#'       this back in as next period's
 #'       \code{hiring_policy} so new hires keep up with pay
 #'       (\code{simulate_horizon()} does this automatically).}
 #'   }
@@ -213,7 +219,7 @@ simulate_scenario <- function(contract_dt,
     contract_dt = c("personnel_id_col", "contract_type_col", "salary_cols")
   ))
   personnel_id_col  <- column_spec_args$personnel_id_col
-  salary_col        <- column_spec_args$salary_cols
+  salary_cols       <- column_spec_args$salary_cols
   contract_type_col <- column_spec_args$contract_type_col
   status_col        <- column_spec_args$status_col
   age_col           <- column_spec_args$age_col
@@ -225,16 +231,19 @@ simulate_scenario <- function(contract_dt,
   # data.frame alike.
   contract_dt     <- data.table::setDT(data.table::copy(contract_dt))
   personnel_dt    <- data.table::setDT(data.table::copy(personnel_dt))
-  salary_scale_dt <- data.table::setDT(data.table::copy(salary_scale_dt))
   if (!is.null(pensioner_register))
     pensioner_register <- data.table::setDT(data.table::copy(pensioner_register))
+
+  # The pay tables, one per salary column (a plain table is allowed with one),
+  # copied because growth below updates them in place. They go back out in the
+  # form they came in, so a caller chaining periods passes them straight on.
+  scale_given_as_table <- is.data.frame(salary_scale_dt)
+  salary_scales <- .make_salary_scales(data.table::copy(salary_scale_dt), column_spec_args)
 
   # Initialise empty pensioner register on first call
   if (is.null(pensioner_register)) {
     pensioner_register <- .empty_pensioner_register(personnel_id_col)
   }
-
-  .check_pay_column(salary_scale_dt, salary_col, "salary_scale_dt")
 
   # ------------------------------------------------------------------
   # SNAPSHOT A  (active employees only -- pensioner rows excluded)
@@ -244,7 +253,7 @@ simulate_scenario <- function(contract_dt,
     by = personnel_id_col
   )
   wage_bill_start <- .active_wage_bill(
-    contract_dt, contract_type_col, salary_col
+    contract_dt, contract_type_col, salary_cols
   )
 
   # ------------------------------------------------------------------
@@ -268,7 +277,7 @@ simulate_scenario <- function(contract_dt,
     personnel_dt <- ret_result$personnel_dt
 
     n_exits      <- if (!is.null(retirees_dt)) nrow(retirees_dt) else 0L
-    exit_savings <- compute_exit_effect(retirees_dt, salary_col)
+    exit_savings <- compute_exit_effect(retirees_dt, salary_cols)
 
     if (!is.null(retirees_dt) && nrow(retirees_dt) > 0L &&
         "pension" %in% names(retirees_dt)) {
@@ -278,7 +287,7 @@ simulate_scenario <- function(contract_dt,
       new_reg <- data.table::data.table(
         .id                        = retirees_dt[[personnel_id_col]],
         pension_amount             = retirees_dt$pension,
-        final_salary               = retirees_dt[[salary_col]],
+        final_salary               = retirees_dt[[salary_cols[[1L]]]],   # temporary until stage 3
         tenure_years_at_retirement = if ("tenure_years" %in% names(retirees_dt))
                                        retirees_dt$tenure_years else NA_real_,
         age_at_retirement          = if ("age" %in% names(retirees_dt))
@@ -328,7 +337,7 @@ simulate_scenario <- function(contract_dt,
     mov_result <- simulate_promotions_transfers(
       contract_dt       = contract_dt,
       personnel_dt      = personnel_dt,
-      salary_scale_dt   = data.table::copy(salary_scale_dt),
+      salary_scale_dt   = data.table::copy(salary_scales),
       policy_params     = movement_policy,
       as_of_date          = period_date,
       column_spec_args  = column_spec_args
@@ -362,7 +371,7 @@ simulate_scenario <- function(contract_dt,
       movers_dt         = movers_dt,
       contract_dt_after = contract_dt,
       personnel_id_col  = personnel_id_col,
-      salary_col        = salary_col
+      salary_cols       = salary_cols
     )
     if (identical(movement_type, "transfer")) {
       transfer_effect <- mov_effects$movement
@@ -382,18 +391,16 @@ simulate_scenario <- function(contract_dt,
   if (!is.null(hiring_policy)) {
     hiring_this_year <- hiring_policy
     if (is.null(hiring_policy$salary_scale)) {
-      # Derive a hiring-compatible salary scale from salary_scale_dt by
-      # aggregating to the hiring group_cols level.  This avoids injecting a
-      # finer-grained scale (e.g. est_id x paygrade) into a hiring module that
-      # joins only on est_id -- which would cause a cartesian join error.
-      # With no hiring groups this is one row: the mean of the pay table.
-      # Used for this year only: next year's comes from the grown salary_scale_dt.
-      hire_groups <- intersect(hiring_policy$group_cols, names(salary_scale_dt))
-      hiring_this_year$salary_scale <- salary_scale_dt[,
-        lapply(.SD, mean, na.rm = TRUE),
-        keyby = hire_groups,
-        .SDcols = salary_col
-      ]
+      # Derive hiring pay tables from the pay tables by averaging each down to
+      # the hiring groups it holds.  This avoids injecting a finer-grained table
+      # (e.g. est_id x paygrade) into a hiring module that joins only on est_id.
+      # A table holding no hiring group becomes one row: its mean.
+      # Used for this year only: next year's come from the grown pay tables.
+      hiring_this_year$salary_scale <- lapply(salary_cols, function(col) {
+        hire_groups <- intersect(hiring_policy$group_cols, names(salary_scales[[col]]))
+        salary_scales[[col]][, lapply(.SD, mean, na.rm = TRUE), keyby = hire_groups, .SDcols = col]
+      })
+      names(hiring_this_year$salary_scale) <- salary_cols
     }
 
     hire_result <- simulate_hiring(
@@ -412,7 +419,7 @@ simulate_scenario <- function(contract_dt,
 
     hiring_effect <- compute_hiring_effect(
       new_hire_contracts_dt = hire_result$new_hire_contracts_dt,
-      salary_col            = salary_col
+      salary_cols           = salary_cols
     )
     if (!is.null(hire_result$summary) &&
         "n_new_hires" %in% names(hire_result$summary)) {
@@ -443,21 +450,30 @@ simulate_scenario <- function(contract_dt,
 
   # COLA applies only to pay on the payroll; pension rows are already 0
   pre_cola_wage_bill <- .active_wage_bill(
-    contract_dt, contract_type_col, salary_col
+    contract_dt, contract_type_col, salary_cols
   )
   inflation_effect   <- compute_inflation_effect(pre_cola_wage_bill, growth)
 
   if (growth != 0) {
-    salary_scale_dt[, (salary_col) := get(salary_col) * (1 + growth)]
+    # Every salary column grows: on the contracts on the payroll, and in its
+    # own pay table
     contract_dt[.on_payroll(get(contract_type_col)),
-                (salary_col) := get(salary_col) * (1 + growth)]
+                (salary_cols) := lapply(.SD, `*`, 1 + growth), .SDcols = salary_cols]
+    for (col in salary_cols) {
+      salary_scales[[col]][, (col) := get(col) * (1 + growth)]
+    }
 
-    # A pay table the user passed to the hiring policy grows the same way. This
-    # works on a copy, so the user's own table is never changed.
+    # Pay tables the user passed to the hiring policy grow the same way, and go
+    # back out in the form they came in. This works on copies, so the user's
+    # own tables are never changed.
     if (!is.null(hiring_policy$salary_scale)) {
-      hiring_policy$salary_scale <- data.table::copy(hiring_policy$salary_scale)[
-        , (salary_col) := get(salary_col) * (1 + growth)
-      ]
+      given_as_table <- is.data.frame(hiring_policy$salary_scale)
+      hiring_scales  <- lapply(.make_salary_scales(hiring_policy$salary_scale, column_spec_args,
+                                                   "simulate_scenario: hiring_policy$salary_scale"), data.table::copy)
+      for (col in salary_cols) {
+        hiring_scales[[col]][, (col) := get(col) * (1 + growth)]
+      }
+      hiring_policy$salary_scale <- if (given_as_table) hiring_scales[[1L]] else hiring_scales
     }
   }
 
@@ -514,7 +530,7 @@ simulate_scenario <- function(contract_dt,
     by = personnel_id_col
   )
   wage_bill_end <- .active_wage_bill(
-    contract_dt, contract_type_col, salary_col
+    contract_dt, contract_type_col, salary_cols
   )
 
   # ------------------------------------------------------------------
@@ -548,7 +564,7 @@ simulate_scenario <- function(contract_dt,
     summary            = summary_row,
     contract_dt        = contract_dt,
     personnel_dt       = personnel_dt,
-    salary_scale_dt    = salary_scale_dt,
+    salary_scale_dt    = if (scale_given_as_table) salary_scales[[1L]] else salary_scales,
     pensioner_register = pensioner_register,
     allowance_dt       = allowance_dt,
     allowance_policy   = allowance_policy,
@@ -718,12 +734,20 @@ simulate_scenario <- function(contract_dt,
 #' @param personnel_dt data.table.  Personnel microdata in the \code{govhr}
 #'   harmonized format: one row per person per snapshot, covering the same
 #'   snapshots as \code{contract_dt}.
-#' @param salary_scale_dt data.table.  Pay table: one row per group, the
-#'   group columns plus a numeric column with the same name as
-#'   \code{salary_cols}.  Used to set the pay of new hires, and of movers
-#'   when a movement policy uses \code{salary_update_rule = "scale"}.  Must
-#'   include every group column used by \code{movement_policy} and
-#'   \code{hiring_policy}.  Grows each year by \code{salary_growth_rate}.
+#' @param salary_scale_dt Pay table: one row per group, some or all of the
+#'   group columns plus a numeric column with the same name as the salary
+#'   column.  Used to set the pay of new hires, and of movers when a movement
+#'   policy uses \code{salary_update_rule = "scale"}.  A table is read on the
+#'   group columns of \code{movement_policy} (for movers) or
+#'   \code{hiring_policy} (for hires) that it holds; its other columns are
+#'   ignored, and one holding none of them must have one row.  For hiring it is
+#'   averaged down to the hiring groups, unless the hiring policy brings its own
+#'   \code{salary_scale}.  A move to a group a table has no row for is dropped.
+#'   Grows each year by \code{salary_growth_rate}.  With one salary column,
+#'   pass the table itself (a data.table or data.frame).  With several
+#'   (\code{salary_cols} in \code{column_spec_args}), each has its own table,
+#'   keyed its own way: put them together with
+#'   \code{\link{design_salary_scale}()}.  Never used for pensioners.
 #' @param n_periods Integer.  Number of years to project.
 #' @param retirement_policy List or \code{NULL}.  Who retires each year and
 #'   what pension they receive.  Build it with a
@@ -773,8 +797,9 @@ simulate_scenario <- function(contract_dt,
 #'   left) or \code{\link{design_hiring_policy_stock}} (hire or downsize
 #'   towards target headcounts).  See \code{\link{hiring_policy_helpers}}.
 #'   New hires are paid from \code{salary_scale_dt} unless the policy
-#'   supplies its own \code{salary_scale}.  Default \code{NULL}: nobody is
-#'   hired.
+#'   supplies its own \code{salary_scale}, which is checked when the run
+#'   starts and grows every year with \code{salary_growth_rate}.  Default
+#'   \code{NULL}: nobody is hired.
 #' @param allowance_policy List or \code{NULL}.  Allowances paid on top of
 #'   salaries, per allowance type.  Build it with
 #'   \code{\link{design_allowance_policy_status_quo}} (amounts paid at the

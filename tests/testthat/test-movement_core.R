@@ -243,7 +243,7 @@ test_that("compute_movement_demand scrubs destinations not in salary_scale", {
       salary_scale_dt = scale_no_g1,
       as_of_date        = "2016-01-01"
     ),
-    "Scrubbed"
+    "move[(]s[)] to groups a pay table has no pay for"
   )
   # G2->G1 should no longer appear
   expect_equal(nrow(dm[to_group == "G1"]), 0L)

@@ -15,6 +15,7 @@ user_names <- c(
   start_date        = "inicio",
   end_date          = "fim",
   gross_salary_lcu  = "bruto",
+  base_salary_lcu   = "base",
   contract_type     = "tipo",
   employment_status = "situacao",
   age               = "idade",
@@ -992,17 +993,23 @@ test_that("estimate_*(): a column the estimate needs must exist, and unused keys
 # ---- simulate_scenario() and simulate_horizon() --------------------------------
 
 # The pay table at the start, per establishment, under the default names
-start_pay_table <- function(d) {
-  d$hc[ref_date == d$ref_date, .(gross_salary_lcu = mean(gross_salary_lcu, na.rm = TRUE)), by = est_id]
+start_pay_table <- function(d, pay = "gross_salary_lcu") {
+  scale <- d$hc[ref_date == d$ref_date, .(pay = mean(get(pay), na.rm = TRUE)), by = est_id]
+  setnames(scale, "pay", pay)
 }
 
+# The full runs below simulate allowances, so they measure pay in base pay:
+# base_salary_lcu (base_pay_spec, see helper-base-pay.R), or "base" in the
+# caller's names.
+user_base_pay_spec <- modifyList(user_spec, list(salary_cols = "base"))
+
 # Column names held inside policies and the pay table follow the run's own names.
-horizon_run <- function(d, spec = define_column_spec(), contract = d$hc,
+horizon_run <- function(d, spec = base_pay_spec, contract = d$hc,
                         personnel = d$hp, allowance = bra_hrmis_allowance, n_periods = 3L,
                         movement_rule = "keep", seed = 1L, hiring_pay_table = TRUE) {
   date_col <- spec$ref_date_col
-  scale <- start_pay_table(d)
-  if (spec$salary_cols != "gross_salary_lcu") scale <- to_user_names(scale)
+  scale <- start_pay_table(d, "base_salary_lcu")
+  if (spec$salary_cols != "base_salary_lcu") scale <- to_user_names(scale)
   allowance_args <- list(allowance, contract, group_cols = "est_id", baseline_date = d$ref_date,
                          column_spec_args = spec)
   if (date_col != "ref_date") {
@@ -1043,7 +1050,7 @@ expect_same_horizon <- function(user_run, default_run) {
 test_that("simulate_horizon(): every module on renamed columns gives the default-name results", {
   d <- history_fixture()
   default_run <- horizon_run(d)
-  user_run <- horizon_run(d, user_spec, d$hc_user, d$hp_user, allowance_user(d))
+  user_run <- horizon_run(d, user_base_pay_spec, d$hc_user, d$hp_user, allowance_user(d))
   # Every flow actually happened, so the comparison below means something
   cmp <- default_run$comparison
   expect_gt(sum(cmp$n_exits), 0L)
@@ -1057,7 +1064,7 @@ test_that("simulate_horizon(): every module on renamed columns gives the default
 test_that("simulate_horizon(): the pay table hiring derives for itself works on renamed columns", {
   d <- history_fixture()
   default_run <- horizon_run(d, hiring_pay_table = FALSE)
-  user_run <- horizon_run(d, user_spec, d$hc_user, d$hp_user, allowance_user(d),
+  user_run <- horizon_run(d, user_base_pay_spec, d$hc_user, d$hp_user, allowance_user(d),
                           hiring_pay_table = FALSE)
   expect_true(all(default_run$comparison$hiring_effect > 0))
   expect_same_horizon(user_run, default_run)
@@ -1079,7 +1086,7 @@ test_that("simulate_horizon(): the panel is cut to the starting snapshot", {
 test_that("simulate_horizon(): movers paid from the pay table on renamed columns", {
   d <- history_fixture()
   expect_same_horizon(
-    horizon_run(d, user_spec, d$hc_user, d$hp_user, allowance_user(d), movement_rule = "scale"),
+    horizon_run(d, user_base_pay_spec, d$hc_user, d$hp_user, allowance_user(d), movement_rule = "scale"),
     horizon_run(d, movement_rule = "scale")
   )
 })
@@ -1088,7 +1095,7 @@ test_that("simulate_horizon(): age_col = NULL and tenure_col = NULL mean the sta
   # They are still aged each year, so the run matches one that names them
   d <- history_fixture()
   default_run <- horizon_run(d)
-  null_run <- horizon_run(d, define_column_spec(age_col = NULL, tenure_col = NULL))
+  null_run <- horizon_run(d, define_column_spec(salary_cols = "base_salary_lcu", age_col = NULL, tenure_col = NULL))
   expect_equal(null_run$comparison, default_run$comparison)
   expect_equal(null_run$personnel_dt, default_run$personnel_dt)
 })
@@ -1096,7 +1103,7 @@ test_that("simulate_horizon(): age_col = NULL and tenure_col = NULL mean the sta
 test_that("simulate_horizon(): age and tenure are calculated on renamed columns", {
   d <- history_fixture()
   default_run <- horizon_run(d, personnel = copy(d$hp)[, c("age", "personnel_tenure") := NULL])
-  user_run <- horizon_run(d, user_spec, d$hc_user,
+  user_run <- horizon_run(d, user_base_pay_spec, d$hc_user,
                           copy(d$hp_user)[, c("idade", "tempo") := NULL], allowance_user(d))
   expect_gt(sum(default_run$comparison$n_exits), 0L)
   expect_same_horizon(user_run, default_run)
@@ -1107,7 +1114,7 @@ test_that("simulate_horizon(): staff already pensioned at the start seed the reg
   already <- unique(d$hc[ref_date == d$ref_date, personnel_id])[1:5]
   hc <- copy(d$hc)[ref_date == d$ref_date & personnel_id %in% already, contract_type := "pensioner"]
   default_run <- horizon_run(d, contract = hc, n_periods = 1L)
-  user_run <- horizon_run(d, user_spec, to_user_names(hc), d$hp_user, allowance_user(d),
+  user_run <- horizon_run(d, user_base_pay_spec, to_user_names(hc), d$hp_user, allowance_user(d),
                           n_periods = 1L)
   seeded <- user_run$pensioner_register[pid %in% already]
   expect_equal(nrow(seeded), 5L)
@@ -1118,8 +1125,8 @@ test_that("simulate_horizon(): staff already pensioned at the start seed the reg
 test_that("simulate_horizon(): hiring rates can use a renamed hire-date column", {
   d <- history_fixture()
   hp_user <- setnames(copy(d$hp_user), "first_employment_date", "admissao")
-  default_run <- horizon_run(d, define_column_spec(hire_date_col = "first_employment_date"))
-  user_run <- horizon_run(d, modifyList(user_spec, list(hire_date_col = "admissao")),
+  default_run <- horizon_run(d, define_column_spec(salary_cols = "base_salary_lcu", hire_date_col = "first_employment_date"))
+  user_run <- horizon_run(d, modifyList(user_base_pay_spec, list(hire_date_col = "admissao")),
                           d$hc_user, hp_user, allowance_user(d))
   # Different from the first-appearance method, so the column was really read
   expect_false(isTRUE(all.equal(default_run$comparison$n_hires,

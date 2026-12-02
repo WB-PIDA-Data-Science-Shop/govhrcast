@@ -116,6 +116,7 @@ simulate_retirement <- function(contract_dt,
   # 1. Check the column names and the pension part of the policy. Who retires
   #    is checked by select_retirees() below, before anyone is picked.
   .check_column_spec(column_spec_args)
+  .stop_if_several_salary_cols(column_spec_args, "simulate_retirement")  # temporary
   check_retirement_pension_inputs(policy_params)
   cols             <- column_spec_args
   personnel_id_col <- cols$personnel_id_col

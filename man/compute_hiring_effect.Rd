@@ -4,30 +4,32 @@
 \alias{compute_hiring_effect}
 \title{Compute Hiring Effect}
 \usage{
-compute_hiring_effect(new_hire_contracts_dt, salary_col = "gross_salary_lcu")
+compute_hiring_effect(new_hire_contracts_dt, salary_cols = "gross_salary_lcu")
 }
 \arguments{
 \item{new_hire_contracts_dt}{data.table or \code{NULL}.  Contract-level
 new hire records returned as \code{new_hire_contracts_dt} by
-\code{simulate_hiring()}.  Must contain the column named by
-\code{salary_col} if non-empty.}
+\code{simulate_hiring()}, holding pay in the \code{salary_cols} columns.}
 
-\item{salary_col}{Character.  Name of the salary column.  Default:
-\code{"gross_salary_lcu"}.}
+\item{salary_cols}{Character.  The salary columns pay is measured in, as in
+\code{\link{define_column_spec}}; columns the table lacks are skipped.
+Default: \code{"gross_salary_lcu"}.}
 }
 \value{
-Numeric scalar \eqn{\ge 0}: sum of \code{salary_col} across all
-rows in \code{new_hire_contracts_dt}, or \code{0} if \code{NULL} or empty.
+Numeric scalar \eqn{\ge 0}: the \code{salary_cols} added up across
+all rows of \code{new_hire_contracts_dt}, or \code{0} if \code{NULL}, empty,
+or holding none of them.
 }
 \description{
 Returns the total salary cost of new hire contracts created in one
-simulation period.  This is a pure function with no side-effects.
+simulation period: every salary column added up over every new contract, a
+blank part counting as 0.  This is a pure function with no side-effects.
 }
 \examples{
 \dontrun{
 library(data.table)
-contracts <- data.table(contract_id = "C99", gross_salary_lcu = 40000)
-compute_hiring_effect(contracts)  # 40000
+contracts <- data.table(contract_id = "C99", base_salary_lcu = 40000, seniority_lcu = 500)
+compute_hiring_effect(contracts, c("base_salary_lcu", "seniority_lcu"))  # 40500
 compute_hiring_effect(NULL)       # 0
 }
 

@@ -130,7 +130,7 @@ compute_time_in_grade <- function(contract_dt,
       personnel_id_col = personnel_id_col,
       contract_id_col = column_spec_args$contract_id_col,
       start_date_col = start_date_col,
-      salary_col = column_spec_args$salary_cols
+      salary_cols = column_spec_args$salary_cols
     )
 
     tig_dt <- primary[, c(personnel_id_col, start_date_col), with = FALSE]
@@ -238,7 +238,7 @@ estimate_historical_movement_rates <- function(contract_dt,
     personnel_id_col = personnel_id_col,
     contract_id_col  = cols$contract_id_col,
     start_date_col   = cols$start_date_col,
-    salary_col       = cols$salary_cols,
+    salary_cols      = cols$salary_cols,
     snapshot_col     = ref_date_col
   )
   states <- main_contracts[, c(personnel_id_col, ref_date_col, group_cols), with = FALSE]
@@ -280,6 +280,35 @@ estimate_historical_movement_rates <- function(contract_dt,
 }
 
 
+#' Find the Groups Every Pay Table Can Price
+#'
+#' @description
+#' A mover's pay at a destination is read from each pay table on the movement
+#' group columns that table holds (see `.set_pay_from_scales()`), so a
+#' destination is valid only where every such table has a row for it. A table
+#' holding none of the group columns prices every group, so it limits nothing.
+#' Values are compared as text, the way the movement group keys hold them.
+#'
+#' @param group_keys Character. Movement group keys, the group columns' values
+#'   joined with `"||"` (e.g. `"E1||A"`).
+#' @param salary_scales Named list of pay tables, as `.make_salary_scales()`
+#'   returns.
+#' @param group_cols Character. The movement group columns, in key order.
+#' @return Logical, one value per key: `TRUE` where every table can price the
+#'   group.
+#' @keywords internal
+.find_priced_groups <- function(group_keys, salary_scales, group_cols) {
+  groups_dt <- data.table::as.data.table(data.table::tstrsplit(group_keys, "||", fixed = TRUE))
+  data.table::setnames(groups_dt, group_cols)
+  priced <- rep(TRUE, length(group_keys))
+  for (tbl in salary_scales) {
+    keys <- intersect(group_cols, names(tbl))
+    if (length(keys) > 0L) priced <- priced & .paste_keys(groups_dt, keys) %in% .paste_keys(tbl, keys)
+  }
+  priced
+}
+
+
 #' Compute Movement Demand
 #'
 #' @description
@@ -299,7 +328,10 @@ estimate_historical_movement_rates <- function(contract_dt,
 #' @param policy_params List. Canonical three-slot movement policy. Only
 #'   \code{group_cols} (character vector of columns defining states) is
 #'   read here.
-#' @param salary_scale_dt data.table. Valid destinations. Must contain group_cols columns.
+#' @param salary_scale_dt The pay tables: a data.table or data.frame (one
+#'   salary column), or \code{\link{design_salary_scale}()}'s list.  They set
+#'   the valid destinations: a destination is dropped (with a message) when a
+#'   table holding any of the group columns has no row for it.
 #' @param as_of_date Date or character. Reference date
 #' @param column_spec_args Complete column specification from
 #'   \code{define_column_spec()}.
@@ -368,11 +400,9 @@ compute_movement_demand <- function(contract_dt,
   stock_dt <- person_states[, .(current_stock = .N), by = from_group]
 
   # ------------------------------------------------------------------
-  # 2. Build valid destination set from salary_scale
+  # 2. The pay tables, one per salary column: they set the valid destinations
   # ------------------------------------------------------------------
-  valid_dest_keys <- unique(salary_scale_dt[, group_cols, with = FALSE])
-  valid_dest_keys[, to_group := do.call(paste, c(.SD, sep = "||")), .SDcols = group_cols]
-  valid_to_groups <- valid_dest_keys$to_group
+  salary_scales <- .make_salary_scales(salary_scale_dt, column_spec_args)
 
   # ------------------------------------------------------------------
   # 3. Join baseline matrix with stock, filter to from_groups in current data
@@ -393,13 +423,14 @@ compute_movement_demand <- function(contract_dt,
   }
 
   # ------------------------------------------------------------------
-  # 4. Scrub destinations not in salary_scale_dt
+  # 4. Drop destinations a pay table cannot price
   # ------------------------------------------------------------------
   n_before_scrub <- nrow(demand_dt)
-  demand_dt <- demand_dt[to_group %in% valid_to_groups]
+  demand_dt <- demand_dt[.find_priced_groups(to_group, salary_scales, group_cols)]
   n_scrubbed <- n_before_scrub - nrow(demand_dt)
   if (n_scrubbed > 0) {
-    message("Scrubbed ", n_scrubbed, " transition(s) where to_group not found in salary_scale_dt.")
+    message("simulate_promotions_transfers: dropped ", n_scrubbed, " move(s) to groups a pay ",
+            "table has no pay for; those people stay where they are.")
   }
 
   if (nrow(demand_dt) == 0) {
@@ -491,11 +522,16 @@ compute_movement_summary <- function(movers_dt,
 #' Called by \code{\link{simulate_promotions_transfers}} when
 #' \code{policy_params$policy_table} is \code{NULL} and estimation from a
 #' multi-snapshot panel fails or finds zero transitions.  Movers are distributed
-#' uniformly across all valid destination groups in \code{salary_scale_dt}.
+#' uniformly across all valid destination groups: the groups listed in any pay
+#' table holding every group column (so a group nobody is in yet can be
+#' reached) and the groups on the payroll, kept where every pay table can price
+#' them (see \code{.find_priced_groups()}).
 #'
 #' @param contract_dt data.table.  Current (single-snapshot) contract data.
 #' @param personnel_dt data.table.  Current personnel data.
-#' @param salary_scale_dt data.table.  Pay table; defines valid destination groups.
+#' @param salary_scale_dt The pay tables: a data.table or data.frame (one
+#'   salary column), or \code{\link{design_salary_scale}()}'s list.  They set
+#'   the valid destination groups.
 #' @param policy_params List.  Canonical three-slot movement policy specification.
 #'   Keys consumed: \code{group_cols}, \code{defaults$movement_rate}.
 #' @param as_of_date Date.  Reference date.
@@ -546,14 +582,18 @@ compute_fixed_rate_movements <- function(contract_dt,
   person_groups[, from_group := do.call(paste, c(.SD, sep = "||")), .SDcols = group_cols]
   stock_dt <- person_groups[, .(current_stock = .N), by = from_group]
 
-  # Valid destinations from salary_scale
-  valid_dest <- unique(salary_scale_dt[, group_cols, with = FALSE])
-  valid_dest[, to_group := do.call(paste, c(.SD, sep = "||")), .SDcols = group_cols]
+  # Valid destinations: the groups listed in any pay table holding every group
+  # column (so a group nobody is in yet can be reached), and the groups on the
+  # payroll, kept where every pay table can price them
+  salary_scales <- .make_salary_scales(salary_scale_dt, column_spec_args)
+  full_tables <- Filter(function(tbl) all(group_cols %in% names(tbl)), salary_scales)
+  candidates <- unique(c(unlist(lapply(full_tables, .paste_keys, group_cols)), stock_dt$from_group))
+  valid_dest <- candidates[.find_priced_groups(candidates, salary_scales, group_cols)]
 
   # Cross-join: each from_group can move to every to_group except self
   demand_dt <- data.table::CJ(
     from_group = stock_dt$from_group,
-    to_group   = valid_dest$to_group,
+    to_group   = valid_dest,
     unique     = TRUE
   )
   demand_dt <- stock_dt[demand_dt, on = "from_group"]

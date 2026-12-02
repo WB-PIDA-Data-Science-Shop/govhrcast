@@ -9,7 +9,7 @@ get_primary_contract(
   personnel_id_col = "personnel_id",
   contract_id_col = "contract_id",
   start_date_col = "start_date",
-  salary_col = "gross_salary_lcu",
+  salary_cols = "gross_salary_lcu",
   snapshot_col = NULL
 )
 }
@@ -29,9 +29,9 @@ deterministic tie-break (lowest value wins).
 \item{start_date_col}{Character.  Contract start date column.
 (default: \code{"start_date"}).}
 
-\item{salary_col}{Character.  Salary column for the second priority level
-(highest salary wins when start dates are tied).
-(default: \code{"gross_salary_lcu"}).}
+\item{salary_cols}{Character.  The salary columns; their total on each
+contract is the second priority level (highest total pay wins when start
+dates are tied).  (default: \code{"gross_salary_lcu"}).}
 
 \item{snapshot_col}{Character or \code{NULL}.  With panel data, the snapshot
 date column, to get one main contract per person per snapshot.  With the
@@ -44,7 +44,8 @@ containing all original columns of the highest-priority contract.
 \description{
 Deduplicates \code{contract_dt} to one row per person by applying a
 three-level priority rule: (1) latest \code{start_date}, (2) highest
-salary, (3) lowest \code{contract_id} (tie-break for determinism).
+total pay on the contract (the salary columns added up, a blank part counting
+as 0), (3) lowest \code{contract_id} (tie-break for determinism).
 Typically called on the output of \code{\link{get_active_contracts}} to
 obtain a unique primary contract per eligible employee.
 }

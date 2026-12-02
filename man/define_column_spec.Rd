@@ -33,9 +33,18 @@ the returned microdata. Default \code{"ref_date"}.}
 \item{start_date_col, end_date_col}{Strings. When a contract starts and ends.
 Defaults \code{"start_date"} and \code{"end_date"}.}
 
-\item{salary_cols}{String. The salary column the wage bill is measured in. A
-pay table such as \code{salary_scale_dt} must have a column of the same name.
-Default \code{"gross_salary_lcu"}. For now this is a single column.}
+\item{salary_cols}{Character vector. The salary column or columns pay is
+measured in. Default \code{"gross_salary_lcu"}. When pay is made of parts (base
+pay and a seniority bonus, say), list each part, e.g.
+\code{c("base_salary_lcu", "seniority_lcu")}: a person's pay is the parts added
+up, a blank part counting as 0, and the wage bill adds them up over
+everyone on the payroll. Each part needs its own pay table (see
+\code{\link[=design_salary_scale]{design_salary_scale()}}). Existing pensions are read from the same columns.
+
+\code{gross_salary_lcu} already holds every other part and the allowances, so
+list it alone, and not with an allowance policy: either would count pay
+twice, and \code{\link[=simulate_horizon]{simulate_horizon()}} stops. For now, several columns work only
+with the retirement module off: it stops with an error until it is updated.}
 
 \item{contract_type_col}{String. The contract type, which says who is on the
 payroll and who holds a pension. Default \code{"contract_type"}.}

@@ -171,7 +171,7 @@ compute_flow_demand <- function(contract_dt,
         personnel_id_col = personnel_id_col,
         contract_id_col  = column_spec_args$contract_id_col,
         start_date_col   = column_spec_args$start_date_col,
-        salary_col       = column_spec_args$salary_cols
+        salary_cols      = column_spec_args$salary_cols
       )[, c(personnel_id_col, group_cols), with = FALSE]
     }
   }
@@ -731,14 +731,15 @@ estimate_hiring_demand <- function(contract_dt,
 #' For hiring scenarios, `total_new_salary_cost` is the annual salary bill added
 #' (sum of new hire salaries). For downsizing scenarios it is the annual salary
 #' bill removed (sum of terminated worker salaries, reported as a negative number
-#' to indicate savings). Mixed scenarios sum both.
+#' to indicate savings). Mixed scenarios sum both. A salary is every salary
+#' column added up, a blank part counting as 0.
 #'
 #' @param adjustment_dt data.table. Adjustment data with net_change column
 #' @param new_hires_dt data.table. New hire personnel data (optional)
 #' @param new_contracts_dt data.table. New hire contract data with salary (optional)
 #' @param terminated_contracts_dt data.table. Terminated contract data with salary (optional)
 #' @param total_headcount Integer. Current total headcount after adjustment
-#' @param salary_col Character. Pay column (default: "gross_salary_lcu")
+#' @param salary_cols Character. The salary columns, added up (default: "gross_salary_lcu")
 #' @param personnel_id_col Character. Person ID column, to count the people let
 #'   go (default: "personnel_id")
 #'
@@ -750,28 +751,17 @@ compute_hiring_summary <- function(adjustment_dt,
                                    new_contracts_dt = NULL,
                                    terminated_contracts_dt = NULL,
                                    total_headcount = NA_integer_,
-                                   salary_col = "gross_salary_lcu",
+                                   salary_cols = "gross_salary_lcu",
                                    personnel_id_col = "personnel_id") {
 
   # Calculate statistics
   n_new_hires <- if (!is.null(new_hires_dt)) nrow(new_hires_dt) else 0L
   net_change <- if (nrow(adjustment_dt) > 0) sum(adjustment_dt$net_change, na.rm = TRUE) else 0L
 
-  # New hire salary cost (positive)
-  hire_cost <- if (!is.null(new_contracts_dt) && nrow(new_contracts_dt) > 0 &&
-                   salary_col %in% names(new_contracts_dt)) {
-    sum(new_contracts_dt[[salary_col]], na.rm = TRUE)
-  } else {
-    0
-  }
-
-  # Terminated salary savings (reported as negative — cost removed from payroll)
-  downsize_cost <- if (!is.null(terminated_contracts_dt) && nrow(terminated_contracts_dt) > 0 &&
-                        salary_col %in% names(terminated_contracts_dt)) {
-    -sum(terminated_contracts_dt[[salary_col]], na.rm = TRUE)
-  } else {
-    0
-  }
+  # New hire salary cost (positive), and the pay of those let go (negative:
+  # cost removed from payroll), every salary column added up
+  hire_cost     <- .sum_pay(new_contracts_dt, salary_cols)
+  downsize_cost <- -.sum_pay(terminated_contracts_dt, salary_cols)
 
   # Combined: positive = net new cost, negative = net savings
   total_salary_impact <- hire_cost + downsize_cost

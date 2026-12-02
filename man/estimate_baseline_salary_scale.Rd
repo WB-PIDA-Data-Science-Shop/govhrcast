@@ -10,13 +10,14 @@ estimate_baseline_salary_scale(
   group_cols,
   fn = mean,
   ...,
+  salary_col = NULL,
   column_spec_args = define_column_spec()
 )
 }
 \arguments{
-\item{contract_dt}{data.table. Contract-level data, with the pay column, the
-snapshot date column, the contract type column and \code{group_cols}. It can
-hold many snapshots; only \code{baseline_date}'s rows are used.}
+\item{contract_dt}{data.table. Contract-level data, with the salary columns,
+the snapshot date column, the contract type column and \code{group_cols}.
+It can hold many snapshots; only \code{baseline_date}'s rows are used.}
 
 \item{baseline_date}{Date, or a \code{"YYYY-MM-DD"} string. The snapshot to
 take pay from, normally the one the projection starts from.}
@@ -30,17 +31,24 @@ per combination. \code{NULL} gives a single value over all staff.}
 one group and must return a single number. Default \code{mean}.}
 
 \item{...}{Further arguments passed on to \code{fn}, for example
-\code{na.rm = TRUE} so that blank pay is ignored rather than making the
-group's value blank, or \code{probs = 0.75} for \code{stats::quantile}.}
+\code{probs = 0.75} for \code{stats::quantile}. Blank pay is already
+handled (see Description), so \code{na.rm = TRUE} is not needed for it.}
+
+\item{salary_col}{Character or \code{NULL}. The salary column to summarise,
+one of \code{salary_cols} in \code{column_spec_args}. With a single salary
+column, leave it \code{NULL} and that column is used. With several (base
+pay and a seniority bonus, say), each needs its own pay table, so name the
+one this call builds; combine the tables with
+\code{\link{design_salary_scale}()}. Because it comes after \code{...}, it
+must be named in the call.}
 
 \item{column_spec_args}{Column names, from \code{\link{define_column_spec}()}.
-Uses \code{salary_cols} (the pay summarised, and the name of the result's pay
-column), \code{ref_date_col} and \code{contract_type_col}. Because it comes
-after \code{...}, it must be named in the call.}
+Uses \code{salary_cols}, \code{ref_date_col} and \code{contract_type_col}.
+Because it comes after \code{...}, it must be named in the call.}
 }
 \value{
 A data.table with \code{group_cols} and one pay column named after
-\code{salary_cols}, one row per group.
+the salary column summarised, one row per group.
 }
 \description{
 Summarises the pay of the staff on the payroll at \code{baseline_date} into
@@ -55,16 +63,32 @@ the same pay column and would distort the table. A row with a blank contract
 type counts as staff (blank is treated as missing data, as everywhere in the
 package); if your pensioners have a blank contract type, drop their rows
 before calling this.
+
+Blank pay follows the same rule as the wage bill. A row with no pay in any
+salary column is missing data and is left out. On a row with pay in some
+salary column, a blank in the column summarised counts as 0: someone paid
+base pay with a blank seniority bonus has a bonus of 0, not an unknown one.
 }
 \examples{
 library(data.table)
-# Mean pay of each pay grade at the 2017 snapshot, ignoring blank pay
-estimate_baseline_salary_scale(bra_hrmis_contract, "2017-09-01", "paygrade",
-                     mean, na.rm = TRUE)
+# Mean pay of each pay grade at the 2017 snapshot
+estimate_baseline_salary_scale(bra_hrmis_contract, "2017-09-01", "paygrade", mean)
 
 # The 75th percentile instead
 estimate_baseline_salary_scale(bra_hrmis_contract, "2017-09-01", "paygrade",
-                     stats::quantile, probs = 0.75, na.rm = TRUE, names = FALSE)
+                     stats::quantile, probs = 0.75, names = FALSE)
+
+# With pay in two parts, one pay table per part
+spec <- define_column_spec(salary_cols = c("base_salary_lcu", "allowance_lcu"))
+design_salary_scale(
+  base_salary_lcu = estimate_baseline_salary_scale(
+    bra_hrmis_contract, "2017-09-01", "paygrade", salary_col = "base_salary_lcu",
+    column_spec_args = spec),
+  allowance_lcu = estimate_baseline_salary_scale(
+    bra_hrmis_contract, "2017-09-01", "est_id", salary_col = "allowance_lcu",
+    column_spec_args = spec),
+  column_spec_args = spec
+)
 
 }
 \seealso{

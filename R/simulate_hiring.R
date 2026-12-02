@@ -22,8 +22,14 @@
 #'       no target stays as it is; a target for a group with no staff yet is hired up to.}
 #'     \item{squorate_dt}{data.table. For "status_quo" mode: group_cols + hiring_rate, one row per
 #'       group (one row in all with no group_cols). [simulate_horizon()] estimates it from the panel.}
-#'     \item{salary_scale}{data.table. Salary scale with group_cols + a numeric
-#'       column with the same name as salary_cols. With no group_cols, one row.}
+#'     \item{salary_scale}{The pay new hires start on. With one salary column, a
+#'       data.table or data.frame holding a numeric column of that name; with
+#'       several, [design_salary_scale()]'s result, one table per salary column.
+#'       Each table is read on the group_cols columns it holds (its other columns
+#'       are ignored); a table holding none of them must have one row, paid to
+#'       every hire. A hire whose group has no row in a table gets a blank in that
+#'       column, with a warning. Needed whenever someone is hired: without it the
+#'       function stops. [simulate_horizon()] builds it from its pay tables.}
 #'     \item{removal_strategy}{Character. For downsizing. Options: "last_hired_first", "random" (default: "last_hired_first")}
 #'     \item{defaults}{List. Only for flow mode with no \code{leavers_dt}: the rule that says who
 #'       retires, e.g. \code{list(eligibility_type = "age_and_tenure", min_age = 60, min_tenure = 20)}.
@@ -323,7 +329,7 @@ simulate_hiring <- function(contract_dt,
     new_contracts_dt = new_contracts_dt,
     terminated_contracts_dt = terminated_contracts_dt,
     total_headcount = final_headcount$current_stock,
-    salary_col = cols$salary_cols,
+    salary_cols = cols$salary_cols,
     personnel_id_col = cols$personnel_id_col
   )
 

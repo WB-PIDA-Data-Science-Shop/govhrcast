@@ -16,15 +16,17 @@
 \item{pool_ids}{Character vector.  Candidate personnel IDs to select from.}
 
 \item{pool_dt}{data.table.  Table containing \code{personnel_id_col} and,
-when \code{strategy} names a column, that ranking column.}
+when \code{strategy} names columns, those ranking columns.}
 
 \item{n_select}{Integer.  Number of IDs to select.  Capped at
 \code{length(pool_ids)}.}
 
-\item{strategy}{Character.  Either \code{"random"}, or the name of a
-numeric column in \code{pool_dt} to rank ascending (ties broken by
-\code{max()} per ID, lowest values selected first).  Falls back to random
-selection for any other value.}
+\item{strategy}{Character.  Either \code{"random"}, or the names of one or
+more numeric columns in \code{pool_dt}, added up on each row (a blank
+adding 0), to rank ascending: each ID by its largest row, lowest values
+selected first, an ID blank on every row first of all.  Falls back to
+random selection when a named column is not in \code{pool_dt} (callers
+such as \code{simulate_exits()} check the names first).}
 
 \item{personnel_id_col}{Character.  Personnel identifier column name in
 \code{pool_dt}.}

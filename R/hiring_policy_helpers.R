@@ -39,10 +39,12 @@ NULL
 
 
 #' @keywords internal
-.validate_hiring_salary_scale <- function(salary_scale) {
+.validate_hiring_salary_scale <- function(fn, salary_scale) {
   if (is.null(salary_scale)) return(invisible(TRUE))
-  if (!data.table::is.data.table(salary_scale)) {
-    stop("salary_scale must be a data.table or NULL.", call. = FALSE)
+  # A data.table, a data.frame, or design_salary_scale()'s list; checked in full when the module runs
+  if (!is.list(salary_scale)) {
+    stop(fn, ": salary_scale must be a data.table, a data.frame, design_salary_scale()'s result, or NULL.",
+         call. = FALSE)
   }
   invisible(TRUE)
 }
@@ -66,15 +68,20 @@ NULL
 #' @param group_cols Character vector or \code{NULL} (default).  Columns
 #'   defining hiring groups (e.g. \code{"est_id"}).  \code{NULL} for an
 #'   overall (ungrouped) policy.
-#' @param salary_scale data.table or \code{NULL} (default).  Salary scale
-#'   for new hires, keyed on \code{group_cols} plus a numeric column with the
-#'   same name as \code{salary_cols}.  With no \code{group_cols}, one row.
-#'   When \code{NULL} and called through \code{\link{simulate_horizon}},
-#'   automatically derived from its \code{salary_scale_dt} argument -- this
-#'   only happens inside \code{simulate_horizon()}; standalone
-#'   \code{\link{simulate_hiring}} calls need it supplied directly.  Give pay
-#'   at the start of the projection: \code{simulate_horizon()} grows it each
-#'   year by \code{salary_growth_rate}, the same as \code{salary_scale_dt}.
+#' @param salary_scale The pay new hires start on, or \code{NULL} (default).
+#'   With one salary column, a data.table or data.frame holding a numeric column
+#'   with the same name as \code{salary_cols}; with several,
+#'   \code{\link{design_salary_scale}()}'s result, one table per salary column.
+#'   Each table is read on the \code{group_cols} columns it holds; one holding
+#'   none of them must have one row.  It is checked in full when the run
+#'   starts.  When \code{NULL} and called through \code{\link{simulate_horizon}},
+#'   each of its pay tables (\code{salary_scale_dt}) is averaged down to the
+#'   hiring groups it holds -- this only happens inside
+#'   \code{simulate_horizon()}; standalone \code{\link{simulate_hiring}} calls
+#'   need it supplied directly, or they stop when someone is hired.  Give pay
+#'   at the start of the projection: \code{simulate_horizon()} grows every
+#'   column each year by \code{salary_growth_rate}, the same as
+#'   \code{salary_scale_dt}.
 #' @param unmatched_rate Number, 0 or more.  Replacement rate for groups that
 #'   have leavers but no row in a \code{replacement_rate} table.  Default
 #'   \code{0}: nobody is hired to replace them.
@@ -122,7 +129,7 @@ design_hiring_policy_flow <- function(replacement_rate, group_cols = NULL, salar
   } else {
     validate_positive_number(replacement_rate, "replacement_rate", allow_zero = TRUE)
   }
-  .validate_hiring_salary_scale(salary_scale)
+  .validate_hiring_salary_scale("design_hiring_policy_flow", salary_scale)
 
   list(
     mode             = "flow",
@@ -148,8 +155,11 @@ design_hiring_policy_flow <- function(replacement_rate, group_cols = NULL, salar
 #'   \code{NULL}, must have exactly one row (an overall target).
 #' @param group_cols Character vector or \code{NULL} (default).  Columns
 #'   defining hiring groups (e.g. \code{"est_id"}).
-#' @param salary_scale data.table or \code{NULL} (default).  See
-#'   \code{\link{design_hiring_policy_flow}} for the auto-derivation caveat.
+#' @param salary_scale The pay new hires start on, or \code{NULL} (default):
+#'   a data.table or data.frame with one salary column, or
+#'   \code{\link{design_salary_scale}()}'s result.  See
+#'   \code{\link{design_hiring_policy_flow}} for how it is read and the
+#'   auto-derivation caveat.
 #' @param removal_strategy Character.  \code{"last_hired_first"} (default,
 #'   removes the most recently hired first) or \code{"random"}.  Only
 #'   relevant when a group's target implies downsizing.
@@ -194,7 +204,7 @@ design_hiring_policy_stock <- function(stock_targets,
     )
   }
   validate_choice(removal_strategy, c("last_hired_first", "random"), "removal_strategy")
-  .validate_hiring_salary_scale(salary_scale)
+  .validate_hiring_salary_scale("design_hiring_policy_stock", salary_scale)
 
   list(
     mode             = "stock",
@@ -244,8 +254,11 @@ design_hiring_policy_stock <- function(stock_targets,
 #' @param group_cols Character vector or \code{NULL} (default).  Columns
 #'   defining hiring groups (e.g. \code{"est_id"}) -- also the columns the
 #'   historical rate is stratified by.
-#' @param salary_scale data.table or \code{NULL} (default).  See
-#'   \code{\link{design_hiring_policy_flow}} for the auto-derivation caveat.
+#' @param salary_scale The pay new hires start on, or \code{NULL} (default):
+#'   a data.table or data.frame with one salary column, or
+#'   \code{\link{design_salary_scale}()}'s result.  See
+#'   \code{\link{design_hiring_policy_flow}} for how it is read and the
+#'   auto-derivation caveat.
 #'
 #' @return A list with \code{mode = "status_quo"} plus the fields above --
 #'   directly usable as \code{simulate_hiring()}'s or
@@ -264,7 +277,7 @@ design_hiring_policy_status_quo <- function(rate_mult    = 1,
     stop("design_hiring_policy_status_quo: group_cols must be a character vector or NULL.", call. = FALSE)
   }
   validate_positive_number(rate_mult, "rate_mult", allow_zero = TRUE)
-  .validate_hiring_salary_scale(salary_scale)
+  .validate_hiring_salary_scale("design_hiring_policy_status_quo", salary_scale)
 
   list(
     mode         = "status_quo",
@@ -311,8 +324,11 @@ design_hiring_policy_status_quo <- function(rate_mult    = 1,
 #'   nobody.  So to change one group and keep the others at status quo, start
 #'   from the full table of historical rates rather than a table of just the
 #'   groups you are changing.
-#' @param salary_scale data.table or \code{NULL} (default).  See
-#'   \code{\link{design_hiring_policy_flow}} for the auto-derivation caveat.
+#' @param salary_scale The pay new hires start on, or \code{NULL} (default):
+#'   a data.table or data.frame with one salary column, or
+#'   \code{\link{design_salary_scale}()}'s result.  See
+#'   \code{\link{design_hiring_policy_flow}} for how it is read and the
+#'   auto-derivation caveat.
 #'
 #' @return A list with \code{mode = "status_quo"} plus the rate table --
 #'   directly usable as \code{simulate_hiring()}'s or
@@ -340,7 +356,7 @@ design_hiring_policy_adjustment <- function(policy_table,
                                             salary_scale   = NULL) {
   fn <- "design_hiring_policy_adjustment"
   validate_positive_number(unmatched_rate, "unmatched_rate", allow_zero = TRUE)
-  .validate_hiring_salary_scale(salary_scale)
+  .validate_hiring_salary_scale(fn, salary_scale)
 
   if (!data.table::is.data.table(policy_table)) {
     stop(fn, ": policy_table must be a data.table (e.g. from ",

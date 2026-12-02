@@ -204,7 +204,7 @@ test_that("compute_hiring_effect: tolerates NA values", {
 
 test_that("compute_hiring_effect: returns 0 when salary_col missing", {
   dt <- data.table::data.table(other_col = c(1, 2))
-  expect_equal(compute_hiring_effect(dt, salary_col = "gross_salary_lcu"), 0)
+  expect_equal(compute_hiring_effect(dt, salary_cols = "gross_salary_lcu"), 0)
 })
 
 
@@ -2182,6 +2182,15 @@ make_allowance_scale <- function() {
   )
 }
 
+# The runs below that simulate allowances use the shared fixtures with their
+# pay as base pay (see helper-base-pay.R)
+make_base_pay_state <- function(...) {
+  s <- make_horizon_state(...)
+  rename_to_base_pay(s$contract_dt)
+  s
+}
+make_base_pay_scale <- function() rename_to_base_pay(make_salary_scale())
+
 test_that("Block G: allowance_policy = NULL leaves existing wage_bill columns untouched and adds zeroed allowance columns", {
   s <- make_horizon_state()
   res <- simulate_horizon(
@@ -2217,7 +2226,7 @@ test_that("Block G: existing summary columns are byte-for-byte identical with al
 })
 
 test_that("Block G: total_wage_bill reconciles against wage_bill + allowance_cost every period", {
-  s <- make_horizon_state()
+  s <- make_base_pay_state()
   allowance_policy <- list(
     group_cols = c("est_id", "allowance_type"), policy_table = make_allowance_scale(),
     defaults = list(amount = 0)
@@ -2225,9 +2234,9 @@ test_that("Block G: total_wage_bill reconciles against wage_bill + allowance_cos
   res <- simulate_horizon(
     contract_dt        = s$contract_dt,
     personnel_dt       = s$personnel_dt,
-    salary_scale_dt    = make_salary_scale(),
+    salary_scale_dt    = make_base_pay_scale(),
     n_periods          = 3L,
-    retirement_policy  = null_retirement_policy,
+    retirement_policy  = null_retirement_policy, column_spec_args = base_pay_spec,
     salary_growth_rate = 0.02,
     allowance_policy   = allowance_policy,
     allowance_growth_rate = 0.03,
@@ -2239,7 +2248,7 @@ test_that("Block G: total_wage_bill reconciles against wage_bill + allowance_cos
 })
 
 test_that("Block G: $metadata records the allowance policy and growth rates as supplied, not as grown by the run", {
-  s <- make_horizon_state()
+  s <- make_base_pay_state()
   allowance_policy <- list(
     group_cols = c("est_id", "allowance_type"), policy_table = make_allowance_scale(),
     defaults = list(amount = 10)
@@ -2247,9 +2256,9 @@ test_that("Block G: $metadata records the allowance policy and growth rates as s
   res <- simulate_horizon(
     contract_dt        = s$contract_dt,
     personnel_dt       = s$personnel_dt,
-    salary_scale_dt    = make_salary_scale(),
+    salary_scale_dt    = make_base_pay_scale(),
     n_periods          = 3L,
-    retirement_policy  = null_retirement_policy,
+    retirement_policy  = null_retirement_policy, column_spec_args = base_pay_spec,
     salary_growth_rate = 0.02,
     pension_cola_rate  = 0.01,
     allowance_policy   = allowance_policy,
@@ -2263,7 +2272,7 @@ test_that("Block G: $metadata records the allowance policy and growth rates as s
 })
 
 test_that("Block G: allowance_cost_start[1] is the real baseline, not zero; later periods thread from allowance_cost_end", {
-  s <- make_horizon_state()  # 4 contracts: 2 in E1, 2 in E2
+  s <- make_base_pay_state()  # 4 contracts: 2 in E1, 2 in E2
   allowance_policy <- list(
     group_cols = c("est_id", "allowance_type"), policy_table = make_allowance_scale(),
     defaults = list(amount = 0)
@@ -2271,9 +2280,9 @@ test_that("Block G: allowance_cost_start[1] is the real baseline, not zero; late
   res <- simulate_horizon(
     contract_dt        = s$contract_dt,
     personnel_dt       = s$personnel_dt,
-    salary_scale_dt    = make_salary_scale(),
+    salary_scale_dt    = make_base_pay_scale(),
     n_periods          = 4L,
-    retirement_policy  = null_retirement_policy,
+    retirement_policy  = null_retirement_policy, column_spec_args = base_pay_spec,
     allowance_policy   = allowance_policy,
     baseline_date           = as.Date("2020-01-01")
   )
@@ -2292,7 +2301,7 @@ test_that("Block G: allowance_cost_start[1] is the real baseline, not zero; late
 })
 
 test_that("Block G: allowance_cost_start does NOT double-count next period's own COLA growth", {
-  s <- make_horizon_state()
+  s <- make_base_pay_state()
   allowance_policy <- list(
     group_cols = c("est_id", "allowance_type"), policy_table = make_allowance_scale(),
     defaults = list(amount = 0)
@@ -2300,9 +2309,9 @@ test_that("Block G: allowance_cost_start does NOT double-count next period's own
   res <- simulate_horizon(
     contract_dt        = s$contract_dt,
     personnel_dt       = s$personnel_dt,
-    salary_scale_dt    = make_salary_scale(),
+    salary_scale_dt    = make_base_pay_scale(),
     n_periods          = 3L,
-    retirement_policy  = null_retirement_policy,
+    retirement_policy  = null_retirement_policy, column_spec_args = base_pay_spec,
     allowance_policy   = allowance_policy,
     allowance_growth_rate = 0.05,
     baseline_date           = as.Date("2020-01-01")
@@ -2316,7 +2325,7 @@ test_that("Block G: allowance_cost_start does NOT double-count next period's own
 })
 
 test_that("Block G: a contract that never changes group grows its allowance at allowance_growth_rate", {
-  s <- make_horizon_state(n = 2L)  # 2 contracts, no movement/hiring/retirement policy supplied
+  s <- make_base_pay_state(n = 2L)  # 2 contracts, no movement/hiring/retirement policy supplied
   allowance_policy <- list(
     group_cols = c("est_id", "allowance_type"), policy_table = make_allowance_scale(),
     defaults = list(amount = 0)
@@ -2324,9 +2333,9 @@ test_that("Block G: a contract that never changes group grows its allowance at a
   res <- simulate_horizon(
     contract_dt        = s$contract_dt,
     personnel_dt       = s$personnel_dt,
-    salary_scale_dt    = make_salary_scale(),
+    salary_scale_dt    = make_base_pay_scale(),
     n_periods          = 3L,
-    retirement_policy  = null_retirement_policy,
+    retirement_policy  = null_retirement_policy, column_spec_args = base_pay_spec,
     allowance_policy   = allowance_policy,
     allowance_growth_rate = 0.10,
     baseline_date           = as.Date("2020-01-01"),
@@ -2338,21 +2347,21 @@ test_that("Block G: a contract that never changes group grows its allowance at a
 })
 
 test_that("Block G: allowance_dt is gated behind return_microdata", {
-  s <- make_horizon_state()
+  s <- make_base_pay_state()
   allowance_policy <- list(
     group_cols = c("est_id", "allowance_type"), policy_table = make_allowance_scale(),
     defaults = list(amount = 0)
   )
   res_no_micro <- simulate_horizon(
     contract_dt = s$contract_dt, personnel_dt = s$personnel_dt,
-    salary_scale_dt = make_salary_scale(), n_periods = 2L,
-    retirement_policy = null_retirement_policy, allowance_policy = allowance_policy,
+    salary_scale_dt = make_base_pay_scale(), n_periods = 2L,
+    retirement_policy = null_retirement_policy, column_spec_args = base_pay_spec, allowance_policy = allowance_policy,
     baseline_date = as.Date("2020-01-01"), output_control_args = define_output_control(return_microdata = FALSE)
   )
   res_micro <- simulate_horizon(
     contract_dt = s$contract_dt, personnel_dt = s$personnel_dt,
-    salary_scale_dt = make_salary_scale(), n_periods = 2L,
-    retirement_policy = null_retirement_policy, allowance_policy = allowance_policy,
+    salary_scale_dt = make_base_pay_scale(), n_periods = 2L,
+    retirement_policy = null_retirement_policy, column_spec_args = base_pay_spec, allowance_policy = allowance_policy,
     baseline_date = as.Date("2020-01-01"), output_control_args = define_output_control(return_microdata = TRUE)
   )
   expect_null(res_no_micro$allowance_dt)

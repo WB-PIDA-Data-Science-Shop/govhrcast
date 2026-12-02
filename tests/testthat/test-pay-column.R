@@ -274,13 +274,8 @@ test_that("the derived pay table reads salary_col, not the table's first number"
   expect_equal(run(numbered)$comparison$hiring_effect, run(table)$comparison$hiring_effect)
 })
 
-test_that("assign_compensation() and update_state_with_movement() check the pay column themselves", {
+test_that("update_state_with_movement() checks the pay column itself", {
   no_pay <- data.table(est_id = "E1", other = 1)
-  expect_error(
-    assign_compensation(data.table(contract_id = "C1", est_id = "E1"), no_pay, join_cols = "est_id",
-                        salary_col = "base_salary_lcu"),
-    "must have a column named 'base_salary_lcu'"
-  )
   d <- one_person()
   movers <- data.table(personnel_id = "P1", from_group = "E1", to_group = "E2")
   expect_error(

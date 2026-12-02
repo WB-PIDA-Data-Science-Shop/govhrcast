@@ -33,12 +33,20 @@ of several \code{ref_date} snapshots (see \emph{Data requirements}).}
 harmonized format: one row per person per snapshot, covering the same
 snapshots as \code{contract_dt}.}
 
-\item{salary_scale_dt}{data.table.  Pay table: one row per group, the
-group columns plus a numeric column with the same name as
-\code{salary_cols}.  Used to set the pay of new hires, and of movers
-when a movement policy uses \code{salary_update_rule = "scale"}.  Must
-include every group column used by \code{movement_policy} and
-\code{hiring_policy}.  Grows each year by \code{salary_growth_rate}.}
+\item{salary_scale_dt}{Pay table: one row per group, some or all of the
+group columns plus a numeric column with the same name as the salary
+column.  Used to set the pay of new hires, and of movers when a movement
+policy uses \code{salary_update_rule = "scale"}.  A table is read on the
+group columns of \code{movement_policy} (for movers) or
+\code{hiring_policy} (for hires) that it holds; its other columns are
+ignored, and one holding none of them must have one row.  For hiring it is
+averaged down to the hiring groups, unless the hiring policy brings its own
+\code{salary_scale}.  A move to a group a table has no row for is dropped.
+Grows each year by \code{salary_growth_rate}.  With one salary column,
+pass the table itself (a data.table or data.frame).  With several
+(\code{salary_cols} in \code{column_spec_args}), each has its own table,
+keyed its own way: put them together with
+\code{\link{design_salary_scale}()}.  Never used for pensioners.}
 
 \item{n_periods}{Integer.  Number of years to project.}
 
@@ -93,8 +101,9 @@ differently),
 left) or \code{\link{design_hiring_policy_stock}} (hire or downsize
 towards target headcounts).  See \code{\link{hiring_policy_helpers}}.
 New hires are paid from \code{salary_scale_dt} unless the policy
-supplies its own \code{salary_scale}.  Default \code{NULL}: nobody is
-hired.}
+supplies its own \code{salary_scale}, which is checked when the run
+starts and grows every year with \code{salary_growth_rate}.  Default
+\code{NULL}: nobody is hired.}
 
 \item{allowance_policy}{List or \code{NULL}.  Allowances paid on top of
 salaries, per allowance type.  Build it with

@@ -23,10 +23,15 @@
 #' Arguments shared by all three:
 #' \itemize{
 #'   \item \code{exit_strategy} -- who leaves first within a group:
-#'     \code{"random"} (default), or the name of a numeric column in the
-#'     contract data, in which case the lowest values leave first (e.g.
-#'     \code{"gross_salary_lcu"} for lowest-paid first).  An unknown column
-#'     name falls back to random.
+#'     \code{"random"} (default), or the name of one or more numeric columns
+#'     in the contract data, in which case the lowest values leave first (e.g.
+#'     \code{"gross_salary_lcu"} for lowest-paid first).  Several columns are
+#'     added up on each contract, a blank counting as 0, so
+#'     \code{c("base_salary_lcu", "seniority_lcu")} ranks by both parts of pay
+#'     together.  A person with several contracts is ranked by their largest,
+#'     and someone with no value on any contract leaves first.  A column the
+#'     contract data does not have stops \code{simulate_exits()}; \code{"random"}
+#'     cannot be mixed with column names.
 #'   \item \code{active_types} -- which \code{contract_type} values can exit.
 #'     Default \code{c("permanent", "fixed-term", "short-term")}, the
 #'     harmonized \code{govhr} values.  These must match the values actually
@@ -47,9 +52,10 @@ NULL
 # Shared checks for the arguments every exit constructor takes.
 #' @keywords internal
 .validate_exit_common <- function(fn, exit_strategy, active_types) {
-  if (!is.character(exit_strategy) || length(exit_strategy) != 1L || is.na(exit_strategy)) {
-    stop(fn, ": exit_strategy must be \"random\" or the name of a numeric column ",
-         "(a single character string).", call. = FALSE)
+  if (!is.character(exit_strategy) || length(exit_strategy) == 0L || anyNA(exit_strategy) ||
+      ("random" %in% exit_strategy && length(exit_strategy) > 1L)) {
+    stop(fn, ": exit_strategy must be \"random\" on its own, or the names of numeric columns ",
+         "to add up and rank by.", call. = FALSE)
   }
   if (!is.character(active_types) || length(active_types) == 0L || anyNA(active_types)) {
     stop(fn, ": active_types must be a non-empty character vector of contract_type ",

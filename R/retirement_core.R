@@ -516,7 +516,7 @@ prepare_retiree_data <- function(eligibility_dt,
     personnel_id_col = personnel_id_col,
     contract_id_col = contract_id_col,
     start_date_col = start_date_col,
-    salary_col = salary_col
+    salary_cols = salary_col
   )
 
   # The person's pay is what they earn on all their contracts: a retiree with two
@@ -831,6 +831,7 @@ estimate_replacement_rates <- function(contract_dt,
                                        group_cols = NULL,
                                        column_spec_args = define_column_spec()) {
   .check_column_spec(column_spec_args)
+  .stop_if_several_salary_cols(column_spec_args, "estimate_replacement_rates")  # temporary
   cols <- column_spec_args
   validate_datatable(contract_dt, "contract_dt")
   validate_datatable(personnel_dt, "personnel_dt")

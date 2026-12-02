@@ -78,8 +78,10 @@
 #' estimation fails or finds zero transitions): the function emits a message
 #' and falls back to [compute_fixed_rate_movements()], which applies
 #' `defaults$movement_rate` uniformly across the active workforce and
-#' distributes movers equally across all valid destinations in
-#' `salary_scale_dt`. If `defaults$movement_rate` is not supplied either,
+#' distributes movers equally across all valid destinations: the groups listed
+#' in any pay table holding every `group_cols` column, and the groups on the
+#' payroll, kept where every pay table can price them (see **Demand
+#' calculation**). If `defaults$movement_rate` is not supplied either,
 #' **nobody moves** that period (a message says so): when history shows no
 #' transitions, zero movement is the status-quo answer. The same applies
 #' when `policy_table` is a zero-row table, which is what
@@ -104,9 +106,11 @@
 #'
 #' Total outflow from any `from_group` is capped at 1.0 — if the sum of
 #' transition probabilities out of a group exceeds 1, all rates are
-#' rescaled proportionally before demand is computed. Destinations not
-#' present in `salary_scale_dt` are scrubbed (those employees simply stay
-#' put) and a single message reports how many transitions were scrubbed.
+#' rescaled proportionally before demand is computed. A destination is
+#' dropped when a pay table holding any of the `group_cols` columns has no row
+#' for it, since the mover could not be paid there (those employees simply
+#' stay put), and a single message reports how many moves were dropped. A pay
+#' table holding none of the `group_cols` columns drops nothing.
 #'
 #' ## Mover selection strategies
 #'
@@ -119,8 +123,9 @@
 #'   first. Time-in-grade is computed from panel history when available,
 #'   falling back to contract start date for single-snapshot data. This
 #'   models seniority-based promotion systems.
-#' * `"wage_based"` — employees are ranked by their salary as a proportion
-#'   of the maximum salary in their group (`salary / max_salary`). Those
+#' * `"wage_based"` — employees are ranked by their pay as a proportion
+#'   of the highest pay in their group (`pay / max_pay`), pay being every
+#'   salary column on their main contract added up. Those
 #'   with the lowest ratio — furthest from the group ceiling — are selected
 #'   first. This models systems where those most underpaid relative to
 #'   their grade ceiling are next in line for promotion.
@@ -146,9 +151,11 @@
 #'
 #' Two salary update rules are available via `defaults$salary_update_rule`:
 #'
-#' * `"scale"` (default) — the mover's salary (`salary_cols` in
-#'   `contract_dt`) is replaced with the value from `salary_scale_dt` for
-#'   their new `to_group`, read from the column of the same name.
+#' * `"scale"` (default) — each of the mover's salary columns
+#'   (`salary_cols` in `contract_dt`) on their main contract is replaced with
+#'   the value its own pay table lists for their new group, read on the
+#'   `group_cols` columns that table holds. With several salary columns, base
+#'   pay can be set by grade and a bonus by establishment, say.
 #' * `"keep"` — the mover retains their current salary. Use this when
 #'   salary adjustments are handled separately, for example through a
 #'   merit increment applied after movement.
@@ -183,8 +190,9 @@
 #'
 #' Character vector identifying the variables that define movement states.
 #' Examples include `"paygrade"` (promotions only), `"est_id"` (transfers
-#' only), or `c("est_id", "paygrade")` (both). The same columns must be
-#' present in both the workforce data and `salary_scale_dt`.
+#' only), or `c("est_id", "paygrade")` (both). The columns must be present in
+#' the workforce data; each pay table in `salary_scale_dt` is read on the ones
+#' it holds.
 #'
 #' **policy_table**
 #'
@@ -233,14 +241,16 @@
 #' Must contain at least the columns identified by `personnel_id_col` and
 #' `status_col` in `column_spec_args`.
 #'
-#' @param salary_scale_dt A `data.table` keyed on `group_cols` containing
-#' the reference salary for each group. Used both to validate movement
-#' destinations (transitions whose `to_group` is absent from
-#' `salary_scale_dt` are scrubbed) and to assign salaries to movers when
-#' `salary_update_rule = "scale"`.
+#' @param salary_scale_dt The pay table: the pay for each group. With one
+#' salary column, a `data.table` or `data.frame` holding a numeric column of
+#' that name; with several, [design_salary_scale()]'s result, one table per
+#' salary column, each keyed its own way. Each table is read on the
+#' `group_cols` columns it holds; its other columns are ignored, and a table
+#' holding none of them must have one row, paid to every mover. Used both to
+#' check movement destinations (a move to a group a table cannot price is
+#' dropped) and to set movers' pay when `salary_update_rule = "scale"`.
 #'
-#' Must have exactly one row per group — duplicate keys will cause an
-#' error. Must contain a numeric column with the same name as `salary_cols`.
+#' Each table must have exactly one row per group: more stops with an error.
 #'
 #' @param as_of_date A `Date` giving the simulation date for the current
 #' projection period. Used to select the workforce snapshot, compute
@@ -266,9 +276,11 @@
 #' * `start_date_col`, `end_date_col` (`"start_date"`, `"end_date"`): contract
 #'   dates, used to find active contracts and to calculate tenure. Open
 #'   contracts have `NA` end dates.
-#' * `salary_cols` (`"gross_salary_lcu"`): pay column in `contract_dt`. Records
-#'   pay before the move and, under `salary_update_rule = "scale"`, receives
-#'   the destination group's pay.
+#' * `salary_cols` (`"gross_salary_lcu"`): pay column or columns in
+#'   `contract_dt`, added up for pay before the move, for `"wage_based"`
+#'   ranking and to pick a person's main contract; under
+#'   `salary_update_rule = "scale"` each receives the destination group's pay
+#'   from its own table.
 #' * `contract_type_col` (`"contract_type"`): contracts of type `"inactive"`
 #'   or `"pensioner"` cannot move.
 #' * `status_col` (`"employment_status"`): only people with status `"active"`
@@ -294,8 +306,9 @@
 #'
 #'   The updated contract register. Movers have their `group_cols` columns
 #'   updated to reflect their new group assignment. When
-#'   `salary_update_rule = "scale"`, their salary column is also updated
-#'   to the destination group salary from `salary_scale_dt`.
+#'   `salary_update_rule = "scale"`, the salary columns on their main
+#'   contract are also updated to the destination group's pay from
+#'   `salary_scale_dt`.
 #'
 #' * **personnel_dt**
 #'
@@ -312,7 +325,7 @@
 #'   | your `personnel_id_col` | Employee identifier |
 #'   | `from_group` | Origin group key (`\|\|`-concatenated `group_cols` values) |
 #'   | `to_group` | Destination group key |
-#'   | `salary_before` | Salary at the time of movement, before any update |
+#'   | `salary_before` | Pay at the time of movement, before any update: every salary column added up over the person's contracts |
 #'
 #'   Returns an empty `data.table` when no movements occur.
 #'

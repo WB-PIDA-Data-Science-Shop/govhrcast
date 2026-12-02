@@ -28,8 +28,11 @@ nobody.  So to change one group and keep the others at status quo, start
 from the full table of historical rates rather than a table of just the
 groups you are changing.}
 
-\item{salary_scale}{data.table or \code{NULL} (default).  See
-\code{\link{design_hiring_policy_flow}} for the auto-derivation caveat.}
+\item{salary_scale}{The pay new hires start on, or \code{NULL} (default):
+a data.table or data.frame with one salary column, or
+\code{\link{design_salary_scale}()}'s result.  See
+\code{\link{design_hiring_policy_flow}} for how it is read and the
+auto-derivation caveat.}
 }
 \value{
 A list with \code{mode = "status_quo"} plus the rate table --

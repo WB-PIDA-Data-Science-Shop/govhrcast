@@ -8,7 +8,7 @@ compute_movement_effect(
   movers_dt,
   contract_dt_after,
   personnel_id_col = "personnel_id",
-  salary_col = "gross_salary_lcu"
+  salary_cols = "gross_salary_lcu"
 )
 }
 \arguments{
@@ -23,7 +23,9 @@ movement step -- used to look up post-move salaries.}
 \item{personnel_id_col}{Character.  Personnel ID column.  Default:
 \code{"personnel_id"}.}
 
-\item{salary_col}{Character.  Salary column.  Default:
+\item{salary_cols}{Character.  The salary columns pay is measured in, as in
+\code{\link{define_column_spec}}, added up (a blank part counts as 0);
+columns \code{contract_dt_after} lacks are skipped.  Default:
 \code{"gross_salary_lcu"}.}
 }
 \value{
@@ -32,14 +34,16 @@ Named list with one numeric scalar:
 \item{movement}{Net salary change across all movers
 (post-move minus pre-move, summed regardless of movement type).}
 }
-Zero when \code{movers_dt} is \code{NULL} or empty.
+Zero when \code{movers_dt} is \code{NULL} or empty, or when
+\code{contract_dt_after} holds none of the \code{salary_cols}.
 }
 \description{
 Computes the net salary change attributable to promotions and transfers in
-one simulation period.  Requires \code{movers_dt} to carry a
-\code{salary_before} column (pre-move salary, summed across all contracts
-per person) and \code{movement_type} (\code{"promotion"} or
-\code{"transfer"}).  Post-move salaries are read from \code{contract_dt_after}.
+one simulation period: each mover's pay after the move minus their pay
+before it.  Requires \code{movers_dt} to carry a \code{salary_before} column
+(pay before the move, every salary column added up across all the person's
+contracts).  Pay after the move is read from \code{contract_dt_after} the
+same way.
 }
 \examples{
 \dontrun{
