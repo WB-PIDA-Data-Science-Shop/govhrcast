@@ -97,6 +97,8 @@ utils::globalVariables(c(
   "age_at_ret",
   "age_at_retirement",
   "i.age_at_ret",
+  "i.pension",              # update_contracts_for_retirees(): the pension, written on the pension row
+  ".no_pay",                # prepare_retiree_data(): a retiree with no pay in any part on any contract
   ".row_pay_",              # a row's salary columns added up (pension seeding, main contract, wage_based)
   "pension_amount",
   "salary",

@@ -49,31 +49,6 @@ horizon_run <- function(d, ..., n_periods = 1L, spec = two_cols, retirement_poli
 # An allowance of 10 for everyone on the payroll
 allowance <- design_allowance_policy_adjustment(data.table(allowance_type = "a", amount = 10))
 
-# -- Modules that read one salary column stop (temporary) ----------------------
-
-# Removed module by module as each learns to add several salary columns up
-test_that("several salary columns stop in each module that cannot add them up yet, naming it", {
-  d <- pay_fixture()
-  runs <- list(
-    simulate_retirement = function() simulate_retirement(
-      d$c, d$p, as_of_date = start, column_spec_args = two_cols),
-    select_retirees = function() select_retirees(
-      d$c, d$p, design_retirement_policy_eligibility(retirement_rule_age(60), pension_flat(1)),
-      as_of_date = start, column_spec_args = two_cols),
-    estimate_replacement_rates = function() estimate_replacement_rates(
-      d$c, d$p, column_spec_args = two_cols)
-  )
-  for (fn in names(runs)) {
-    expect_error(suppressMessages(runs[[fn]]()),
-                 paste0(fn, ": several salary columns are not supported here yet"), info = fn)
-  }
-
-  # simulate_horizon() stops if retirement is on
-  expect_error(suppressMessages(horizon_run(d, retirement_policy = design_retirement_policy_eligibility(
-                 retirement_rule_age(60), pension_flat(1)))),
-               "simulate_horizon: several salary columns are not supported here yet")
-})
-
 # -- simulate_horizon(): the wage bill adds the salary columns up --------------
 
 test_that("the wage bill adds up every salary column, a blank column counting as 0", {
@@ -86,7 +61,8 @@ test_that("the wage bill adds up every salary column, a blank column counting as
 test_that("a staff row stays while any salary column has pay, and leaves when all are blank", {
   run <- suppressMessages(horizon_run(pay_fixture()))
   expect_equal(run$comparison$n_headcount_start, 2L)
-  expect_setequal(run$contract_dt[ref_date > start, personnel_id], c("both_cols", "base_only"))
+  expect_setequal(run$contract_dt[ref_date > start & contract_type != "pensioner", personnel_id],
+                  c("both_cols", "base_only"))
 })
 
 # -- Existing pensions sit in the same salary columns --------------------------
@@ -591,4 +567,385 @@ test_that("the movement effect is 0 when the contracts hold none of the salary c
   movers <- data.table(personnel_id = "P1", salary_before = 100)
   expect_equal(compute_movement_effect(movers, data.table(personnel_id = "P1"),
                                        salary_cols = c("base_salary_lcu", "seniority_lcu"))$movement, 0)
+})
+
+# -- simulate_retirement(): pensionable pay and the retiree's rows -------------
+
+# P1 holds two jobs (base + seniority on one, base only on the other); P2 has no
+# seniority pay at all; P3 is too young to retire. Ages and tenure at `start`.
+retirement_fixture <- function() {
+  c_dt <- data.table(
+    contract_id     = c("C1", "C2", "C3", "C4"),
+    personnel_id    = c("P1", "P1", "P2", "P3"),
+    est_id          = "E1",
+    start_date      = as.Date(c("2000-01-01", "1999-01-01", "2000-01-01", "2000-01-01")),
+    end_date        = as.Date(NA),
+    contract_type   = "permanent",
+    base_salary_lcu = c(100, 50, 200, 300),
+    seniority_lcu   = c(10, NA, NA, 30)
+  )
+  p_dt <- data.table(personnel_id = c("P1", "P2", "P3"), employment_status = "active",
+                     birth_date = as.Date(c("1950-01-01", "1950-01-01", "1990-01-01")),
+                     gender = "F", age = c(70, 70, 30), personnel_tenure = 20)
+  list(c = c_dt, p = p_dt)
+}
+
+retire <- function(d, pension) {
+  simulate_retirement(d$c, d$p, as_of_date = start, column_spec_args = two_cols,
+                      policy_params = design_retirement_policy_eligibility(retirement_rule_age(60), pension))
+}
+
+test_that("a pension is based on total pay: every salary part, on every contract, added up", {
+  res <- retire(retirement_fixture(), pension_db(0.02))
+  pension <- setNames(res$retirees_dt$pension, res$retirees_dt$personnel_id)
+  # P1: 0.02 x 20 years x ((100 + 10) + (50 + blank)); P2: 0.02 x 20 x 200
+  expect_equal(pension[c("P1", "P2")], c(P1 = 64, P2 = 80))
+})
+
+test_that("a custom pension formula can name the salary parts, a part blank on every contract counting 0", {
+  res <- retire(retirement_fixture(), pension_custom("(base_salary_lcu + seniority_lcu) * 0.5"))
+  pension <- setNames(res$retirees_dt$pension, res$retirees_dt$personnel_id)
+  expect_equal(pension[c("P1", "P2")], c(P1 = 80, P2 = 100))
+})
+
+test_that("a retiree's main contract becomes their pension row; a second job ends with its pay as it was", {
+  res <- retire(retirement_fixture(), pension_db(0.02))
+  c_dt <- res$contract_dt
+  # C1 is P1's main contract: it started later
+  expect_equal(c_dt[contract_id == "C1", contract_type], "pensioner")
+  expect_equal(c_dt[contract_id == "C1", c(base_salary_lcu, seniority_lcu)], c(64, NA))
+  expect_equal(c_dt[contract_id == "C2", contract_type], "inactive")
+  expect_equal(c_dt[contract_id == "C2", c(base_salary_lcu, end_date)], c(50, start))
+  expect_equal(c_dt[contract_id == "C3", c(base_salary_lcu, seniority_lcu)], c(80, NA))
+  expect_equal(c_dt[contract_id == "C4", contract_type], "permanent")
+})
+
+# -- simulate_horizon() with retirement on -------------------------------------
+
+# 12 staff in two establishments and two grades; P1-P4 are old enough to retire
+# at 65 in the first year. Pay is base plus a seniority part (blank for P1).
+horizon_fixture <- function() {
+  n <- 12L
+  c_dt <- data.table(
+    contract_id     = paste0("C", seq_len(n)),
+    personnel_id    = paste0("P", seq_len(n)),
+    est_id          = rep(c("E1", "E2"), each = n / 2),
+    paygrade        = rep(c("A", "A", "B"), n / 3),
+    start_date      = as.Date("2000-01-01") + seq_len(n),
+    end_date        = as.Date(NA),
+    contract_type   = "permanent",
+    base_salary_lcu = 100 + 10 * seq_len(n),
+    seniority_lcu   = c(NA, 5 * seq_len(n - 1))
+  )
+  p_dt <- data.table(personnel_id = c_dt$personnel_id, employment_status = "active",
+                     birth_date = as.Date(ifelse(seq_len(n) <= 4, "1950-01-01", "1980-01-01")),
+                     gender = "F")
+  scales <- design_salary_scale(
+    base_salary_lcu = data.table(paygrade = c("A", "B"), base_salary_lcu = c(150, 260)),
+    seniority_lcu   = data.table(est_id = c("E1", "E2"), seniority_lcu = c(12, 40)),
+    column_spec_args = two_cols)
+  list(c = c_dt, p = p_dt, s = scales)
+}
+
+run_all_modules <- function(d, n_periods = 3L) {
+  suppressMessages(simulate_horizon(
+    d$c, d$p, d$s, n_periods = n_periods, baseline_date = start,
+    retirement_policy = design_retirement_policy_eligibility(retirement_rule_age(65), pension_db(0.02)),
+    exit_policy     = design_exit_policy_flat(0.1),
+    movement_policy = list(group_cols = c("est_id", "paygrade"),
+                           policy_table = data.table(from_group = "E1||A", to_group = "E2||B",
+                                                     movement_rate = 0.5),
+                           defaults = list(movement_strategy = "wage_based")),
+    hiring_policy   = design_hiring_policy_flow(replacement_rate = 1, group_cols = "est_id"),
+    salary_growth_rate = 0.05, pension_cola_rate = 0.02, seed = 1L, column_spec_args = two_cols,
+    output_control_args = define_output_control(return_microdata = TRUE)))
+}
+
+test_that("with retirement on as well, the breakdown adds up and retirees' final salary is total pay", {
+  d <- horizon_fixture()
+  run <- run_all_modules(d)
+  cmp <- run$comparison
+  expect_equal(cmp$n_exits[1], 4L)
+  expect_true(all(cmp$exit_savings[1] > 0, cmp$non_ret_exit_savings > 0, cmp$hiring_effect > 0))
+  explained <- cmp[, wage_bill_start - exit_savings - non_ret_exit_savings +
+                     promotion_effect + transfer_effect + hiring_effect -
+                     downsizing_savings + inflation_effect]
+  expect_equal(cmp$wage_bill_end, explained)
+  # Year 1 retirees retire before growth: their pay is the starting pay, every part
+  reg <- run$pensioner_register[personnel_id %in% paste0("P", 1:4)]
+  expect_equal(reg[order(personnel_id), final_salary],
+               d$c[1:4, base_salary_lcu + data.table::fcoalesce(seniority_lcu, 0)])
+})
+
+# -- Pensioners stay in the returned tables, their pension in the salary columns
+
+test_that("existing pensioners stay in every simulated year, their pension growing as on the register", {
+  run <- suppressMessages(horizon_run(pay_fixture(), n_periods = 2L, pension_cola_rate = 0.1))
+  sim <- run$contract_dt[ref_date > start]
+  for (year in unique(sim$ref_date)) {
+    t <- which(sort(unique(sim$ref_date)) == year)
+    row <- sim[ref_date == year & personnel_id == "pension_500"]
+    expect_equal(row$contract_type, "pensioner")
+    expect_equal(row$seniority_lcu, 500 * 1.1^t)
+    expect_true(is.na(sim[ref_date == year & personnel_id == "pension_blank", seniority_lcu]))
+    expect_setequal(run$personnel_dt[ref_date == year & employment_status == "pensioner", personnel_id],
+                    c("pension_500", "pension_blank"))
+  }
+  # The rows match the register, and stay off the wage bill
+  expect_equal(run$pensioner_register[personnel_id == "pension_500", pension_amount], 500 * 1.1^2)
+  expect_equal(run$comparison$wage_bill_end, c(310, 310))
+})
+
+test_that("everyone in the simulation ages a year each year, pensioners too; only staff gain tenure", {
+  d <- pay_fixture()
+  d$p[, personnel_tenure := c(10, 10, 10, 30, 30)]
+  run <- suppressMessages(horizon_run(d, n_periods = 2L))
+  p <- run$personnel_dt[ref_date > start][order(personnel_id, ref_date)]
+  growth <- p[, .(age_gain = diff(age), tenure_gain = diff(personnel_tenure)), by = personnel_id]
+  expect_equal(growth$age_gain, rep(1, 5))
+  expect_equal(growth[personnel_id %in% c("both_cols", "base_only"), tenure_gain], rep(1, 2))
+  expect_equal(growth[personnel_id %in% c("pension_500", "pension_blank"), tenure_gain], c(0, 0))
+})
+
+test_that("year 1 counts only people who retire that year, not those already on a pension", {
+  d <- horizon_fixture()
+  # P13 was on a pension before the start
+  d$c <- rbind(d$c, d$c[1][, `:=`(contract_id = "C13", personnel_id = "P13", contract_type = "pensioner",
+                                  base_salary_lcu = 90, seniority_lcu = NA)])
+  d$p <- rbind(d$p, d$p[1][, `:=`(personnel_id = "P13", employment_status = "pensioner",
+                                  birth_date = as.Date("1940-01-01"))])
+  d$p[, personnel_tenure := 20]
+  run <- run_all_modules(d, n_periods = 1L)
+  expect_equal(run$comparison$n_exits, 4L)
+  # P1-P4 only: 0.02 x 20 years x pay (110, 120 + 5, 130 + 10, 140 + 15); P13's 90 is not new
+  expect_equal(run$comparison$pension_cost_new, 0.4 * (110 + 125 + 140 + 155))
+  # In the returned tables: active at the start, a pensioner in year 1
+  p <- run$personnel_dt
+  was_active <- p[ref_date == start & employment_status == "active", personnel_id]
+  now_pensioner <- p[ref_date > start & employment_status == "pensioner", personnel_id]
+  expect_setequal(intersect(was_active, now_pensioner), paste0("P", 1:4))
+  expect_true("P13" %in% now_pensioner)
+})
+
+test_that("status-quo replacement rates compare total pension with total pay, every part counted", {
+  dates <- as.Date(c("2019-06-30", "2020-06-30"))
+  c_dt <- data.table(contract_id = "C1", personnel_id = "P1", ref_date = dates,
+                     contract_type = c("permanent", "pensioner"),
+                     base_salary_lcu = c(100, 60), seniority_lcu = c(20, NA))
+  p_dt <- data.table(personnel_id = "P1", ref_date = dates, employment_status = c("active", "pensioner"))
+  rates <- estimate_replacement_rates(c_dt, p_dt, column_spec_args = two_cols)
+  # last pay 100 + 20, first pension 60 + blank
+  expect_equal(rates[, c(last_salary, first_pension, replacement_rate)], c(120, 60, 0.5))
+})
+
+test_that("flow hiring called on its own works out who retires with several salary columns", {
+  d <- retirement_fixture()
+  scales <- design_salary_scale(base_salary_lcu = data.table(est_id = "E1", base_salary_lcu = 150),
+                                seniority_lcu = data.table(seniority_lcu = 20), column_spec_args = two_cols)
+  policy <- list(mode = "flow", replacement_rate = 1, group_cols = "est_id", salary_scale = scales,
+                 defaults = list(eligibility_type = "age_only", min_age = 60))
+  res <- simulate_hiring(d$c, d$p, policy, as_of_date = start, column_spec_args = two_cols)
+  expect_equal(res$summary$n_new_hires, 2L)   # P1 and P2 replaced
+})
+
+# -- Stage 3 review fixes -------------------------------------------------------
+
+test_that("a pension goes on the retiree's own main contract, even when another person shares its ID", {
+  d <- retirement_fixture()
+  d$c[personnel_id == "P3", contract_id := "C1"]   # P3's contract has P1's main contract's ID
+  c_dt <- retire(d, pension_db(0.02))$contract_dt
+  expect_equal(c_dt[personnel_id == "P3", .(contract_type, base_salary_lcu)],
+               data.table(contract_type = "permanent", base_salary_lcu = 300))
+  expect_equal(c_dt[personnel_id == "P1" & contract_id == "C1", base_salary_lcu], 64)
+})
+
+test_that("integer salary columns hold pensions and their growth to the cent, matching the register", {
+  d <- pay_fixture()
+  d$c[, `:=`(base_salary_lcu = as.integer(base_salary_lcu), seniority_lcu = as.integer(seniority_lcu))]
+  run <- suppressMessages(horizon_run(d, n_periods = 2L, pension_cola_rate = 0.015))
+  last <- run$contract_dt[ref_date == max(ref_date) & personnel_id == "pension_500"]
+  expect_equal(last$seniority_lcu, 500 * 1.015^2)
+  expect_equal(run$pensioner_register[personnel_id == "pension_500", pension_amount], 500 * 1.015^2)
+})
+
+test_that("flow hiring replaces a leaver in the group of their job, not of a pension row they hold", {
+  d <- hiring_fixture()
+  # P1 also holds a pension from E2, started later than their job in E1
+  d$c <- rbind(d$c, d$c[personnel_id == "P1"][, `:=`(contract_id = "C9", est_id = "E2",
+                                                      start_date = as.Date("2010-01-01"),
+                                                      contract_type = "pensioner", seniority_lcu = NA)])
+  d$c[personnel_id == "P1" & contract_type == "permanent", base_salary_lcu := 50]   # lowest paid: leaves
+  scales <- design_salary_scale(
+    base_salary_lcu = data.table(est_id = c("E1", "E2"), base_salary_lcu = c(150, 350)),
+    seniority_lcu   = data.table(seniority_lcu = 20), column_spec_args = two_cols)
+  res <- simulate_scenario(d$c, d$p, scales, period_date = start, seed = 1L, column_spec_args = two_cols,
+                           exit_policy = design_exit_policy_flat(1 / 3, exit_strategy = "base_salary_lcu"),
+                           hiring_policy = design_hiring_policy_flow(replacement_rate = 1, group_cols = "est_id"))
+  hire <- res$contract_dt[!contract_id %in% d$c$contract_id]
+  expect_equal(hire$est_id, "E1")
+})
+
+test_that("pension rows grow with pension_cola_rate even when no register is passed in", {
+  d <- pay_fixture()
+  res <- simulate_scenario(d$c, d$p, d$s, period_date = start, pension_cola_rate = 0.1,
+                           column_spec_args = two_cols)
+  expect_equal(res$contract_dt[personnel_id == "pension_500", seniority_lcu], 550)
+})
+
+test_that("someone holding a pension and only a contract off the payroll is a pensioner, not active staff", {
+  d <- pay_fixture()
+  d$c <- rbind(d$c, d$c[personnel_id == "pension_500"][, `:=`(
+    contract_id = c("C7"), personnel_id = "left_job", contract_type = "pensioner")])
+  d$c <- rbind(d$c, d$c[personnel_id == "both_cols"][, `:=`(
+    contract_id = "C8", personnel_id = "left_job", contract_type = "inactive")])
+  d$p <- rbind(d$p, d$p[personnel_id == "both_cols"][, personnel_id := "left_job"])
+  run <- suppressMessages(horizon_run(d))
+  expect_equal(run$personnel_dt[ref_date > start & personnel_id == "left_job", employment_status],
+               "pensioner")
+})
+
+# -- Stage 4: the returned tables fit govhr's dictionary -----------------------
+
+# The fixture with the dictionary's other pay columns, as harmonized data hold them
+with_dictionary_pay <- function(d) {
+  d$c[, `:=`(gross_salary_lcu = 999, net_salary_lcu = 888, allowance_lcu = 0)]
+  d
+}
+
+hire_to_three <- design_hiring_policy_stock(data.table(est_id = "E1", target_stock = 3),
+                                            group_cols = "est_id")
+
+test_that("personnel comes back without the hiring group columns it did not have", {
+  run <- suppressMessages(horizon_run(pay_fixture(), hiring_policy = hire_to_three))
+  expect_gt(run$comparison$n_hires, 0L)
+  expect_false("est_id" %in% names(run$personnel_dt))
+})
+
+test_that("each simulated year's gross is the salary columns plus that year's allowances", {
+  run <- suppressMessages(horizon_run(with_dictionary_pay(pay_fixture()), n_periods = 2L,
+                                      hiring_policy = hire_to_three, allowance_policy = allowance))
+  sim <- run$contract_dt[ref_date > start]
+  for (year in unique(sim$ref_date)) {
+    y <- sim[ref_date == year]
+    hire <- y[!personnel_id %in% pay_fixture()$c$personnel_id]
+    # salary parts + an allowance of 10 for everyone on the payroll
+    expect_equal(y[personnel_id == "both_cols", c(gross_salary_lcu, allowance_lcu)], c(100 + 10 + 10, 10))
+    expect_equal(y[personnel_id == "base_only", c(gross_salary_lcu, allowance_lcu)], c(200 + 10, 10))
+    expect_equal(hire[, c(gross_salary_lcu, allowance_lcu)], c(150 + 20 + 10, 10))
+    # A pension row: the pension, and no allowance
+    expect_equal(y[personnel_id == "pension_500", c(gross_salary_lcu, allowance_lcu)], c(500, NA))
+    expect_true(is.na(y[personnel_id == "pension_blank", gross_salary_lcu]))
+    # Net pay is not simulated, so it is blank
+    expect_true(all(is.na(y$net_salary_lcu)))
+  }
+  # History is as it was given
+  expect_equal(run$contract_dt[ref_date == start, unique(c(gross_salary_lcu, net_salary_lcu))], c(999, 888))
+})
+
+test_that("without an allowance policy, contracts' allowance is blank and gross is the salary columns", {
+  run <- suppressMessages(horizon_run(with_dictionary_pay(pay_fixture())))
+  y <- run$contract_dt[ref_date > start]
+  expect_equal(y[personnel_id == "both_cols", gross_salary_lcu], 110)
+  expect_true(all(is.na(y$allowance_lcu)))
+})
+
+test_that("base pay is blank in simulated years when it is not a salary column", {
+  d <- with_dictionary_pay(pay_fixture())
+  d$c[, gross_salary_lcu := base_salary_lcu]
+  d$s <- data.table(est_id = "E1", gross_salary_lcu = 150)
+  run <- suppressMessages(horizon_run(d, spec = define_column_spec()))
+  y <- run$contract_dt[ref_date > start]
+  expect_true(all(is.na(y$base_salary_lcu)))
+  expect_equal(y[personnel_id == "both_cols", gross_salary_lcu], 100)
+})
+
+test_that("simulated rows meet govhr's wage bill rules on gross, base and allowances", {
+  run <- suppressMessages(horizon_run(with_dictionary_pay(pay_fixture()), n_periods = 2L,
+                                      hiring_policy = hire_to_three, allowance_policy = allowance))
+  sim <- run$contract_dt[ref_date > start]
+  rules <- data.table::as.data.table(govhr::contract_rules)[
+    name %in% c("wagebill_gross_composition", "wagebill_base_le_gross", "wagebill_gross_positive")]
+  expect_equal(nrow(rules), 3L)   # a renamed rule would otherwise check nothing
+  for (i in seq_len(nrow(rules))) {
+    ok <- sim[, eval(str2lang(rules$rule[i]))]
+    expect_true(all(ok, na.rm = TRUE), info = rules$name[i])
+  }
+})
+
+test_that("the allowance table comes back as govhr data: history, then each simulated year dated as the contracts", {
+  history <- data.table(personnel_id = c("both_cols", "base_only"), contract_id = c("C1", "C2"),
+                        ref_date = start, allowance_type = "a", allowance_lcu = 7)
+  run <- suppressMessages(horizon_run(with_dictionary_pay(pay_fixture()), n_periods = 2L,
+                                      allowance_policy = allowance, allowance_dt = history))
+  alw <- run$allowance_dt
+  expect_setequal(names(alw), c("personnel_id", "contract_id", "ref_date", "allowance_type", "allowance_lcu"))
+  expect_equal(alw[ref_date == start], history)
+  # Each simulated year: the same dates as the contract snapshots, and the same totals
+  sim_dates <- sort(unique(run$contract_dt[ref_date > start, ref_date]))
+  expect_equal(sort(unique(alw[ref_date > start, ref_date])), sim_dates)
+  per_contract <- alw[ref_date > start, .(allowance_lcu = sum(allowance_lcu)), by = .(contract_id, ref_date)]
+  on_contracts <- run$contract_dt[ref_date > start & !is.na(allowance_lcu), .(contract_id, ref_date, allowance_lcu)]
+  expect_equal(per_contract[order(ref_date, contract_id)], on_contracts[order(ref_date, contract_id)],
+               ignore_attr = TRUE)
+})
+
+test_that("allowance history without the dictionary's columns stops at the start, naming them", {
+  bad <- data.table(personnel_id = "both_cols", contract_id = "C1", ref_date = start,
+                    allowance_type = "a", amount = 7)
+  expect_error(horizon_run(pay_fixture(), allowance_dt = bad), "allowance_dt.*allowance_lcu")
+})
+
+test_that("allowance history that is not a data.table stops before the inputs are prepared", {
+  history <- data.frame(personnel_id = "both_cols", contract_id = "C1", ref_date = start,
+                        allowance_type = "a", allowance_lcu = 7)
+  # Preparing these inputs reports that the salary columns cover only part of
+  # gross pay: nothing may be reported before the stop
+  expect_no_message(expect_error(
+    horizon_run(with_dictionary_pay(pay_fixture()), allowance_dt = history),
+    "allowance_dt must be a data.table"))
+})
+
+test_that("each person's contract gets their own allowance when two people share a contract ID", {
+  d <- with_dictionary_pay(pay_fixture())
+  d$c[personnel_id == "base_only", contract_id := "C1"]   # the same ID as both_cols's contract
+  run <- suppressMessages(horizon_run(d, allowance_policy = allowance))
+  y <- run$contract_dt[ref_date > start]
+  expect_equal(y[personnel_id == "both_cols", c(gross_salary_lcu, allowance_lcu)], c(100 + 10 + 10, 10))
+  expect_equal(y[personnel_id == "base_only", c(gross_salary_lcu, allowance_lcu)], c(200 + 10, 10))
+})
+
+test_that("with no allowance policy and no allowance history there is no allowance table", {
+  run <- suppressMessages(horizon_run(pay_fixture()))
+  expect_null(run$allowance_dt)
+})
+
+test_that("a gross column under another name (gross_col) is rebuilt in the output and guarded against double counting", {
+  d <- with_dictionary_pay(pay_fixture())
+  data.table::setnames(d$c, "gross_salary_lcu", "bruto")
+  spec <- define_column_spec(salary_cols = c("base_salary_lcu", "seniority_lcu"), gross_col = "bruto")
+  run <- suppressMessages(horizon_run(d, spec = spec))
+  expect_equal(run$contract_dt[ref_date > start & personnel_id == "both_cols", bruto], 110)
+
+  # Listed with another pay column it counts pay twice, renamed or not
+  twice <- define_column_spec(salary_cols = c("bruto", "seniority_lcu"), gross_col = "bruto")
+  d$s <- design_salary_scale(bruto = data.table(est_id = "E1", bruto = 150),
+                             seniority_lcu = data.table(seniority_lcu = 20), column_spec_args = twice)
+  expect_error(horizon_run(d, spec = twice), "salary_cols: bruto already includes all other pay")
+})
+
+test_that("on the bundled data, a base-pay run carries every existing pension", {
+  base <- as.Date("2017-09-01")
+  spec <- define_column_spec(salary_cols = "base_salary_lcu")
+  pensions <- bra_hrmis_contract[ref_date == base & personnel_id %in%
+                                   bra_hrmis_personnel[ref_date == base & employment_status == "pensioner",
+                                                       personnel_id]]
+  run <- suppressMessages(simulate_horizon(
+    bra_hrmis_contract, bra_hrmis_personnel,
+    estimate_baseline_salary_scale(bra_hrmis_contract, base, "est_id", column_spec_args = spec),
+    n_periods = 1L, baseline_date = base, retirement_policy = NULL, column_spec_args = spec))
+  reg <- run$pensioner_register
+  expect_equal(nrow(reg), data.table::uniqueN(pensions$personnel_id))
+  expect_false(anyNA(reg$pension_amount))
+  # The pension is the gross pay on their rows, now also held in base pay
+  expect_equal(sum(reg$pension_amount), sum(pensions$gross_salary_lcu, na.rm = TRUE))
 })

@@ -45,7 +45,7 @@ test_that("update_contracts_for_exits(): leavers end on this year's date", {
 
 test_that("update_contracts_for_retirees(): retirees end on this year's date", {
   ct <- frozen_contracts()
-  update_contracts_for_retirees(ct, data.table(personnel_id = "P1"), this_year)
+  update_contracts_for_retirees(ct, data.table(personnel_id = "P1", contract_id = "C1", pension = 50), this_year)
   expect_equal(ct[personnel_id == "P1", end_date], this_year)
 })
 

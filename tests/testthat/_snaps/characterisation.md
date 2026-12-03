@@ -11,8 +11,8 @@
     21L, 25L, 22L), non_ret_exit_savings = c(44508.6, 53242.2975, 
     48578.6367407547, 55914.6338902266, 52901.3226735984), pension_cost_new = c(20561.998755373, 
     29919.5307183162, 35276.7733029117, 22663.455735527, 45452.1601549075
-    ), pension_cost_total = c(21590.0986931417, 54085.1108820308, 
-    93829.9783941896, 122318.105836202, 176158.779290666), n_promotions = c(0L, 
+    ), pension_cost_total = c(829973.296693142, 902887.468782031, 
+    985072.45418919, 1058122.70542095, 1158753.60885465), n_promotions = c(0L, 
     0L, 0L, 0L, 0L), n_transfers = c(9L, 14L, 9L, 9L, 11L), promotion_effect = c(0, 
     0, 0, 0, 0), transfer_effect = c(0, 0, 0, 0, 0), n_hires = c(28L, 
     35L, 46L, 56L, 75L), hiring_effect = c(56068.1889878986, 73215.8976359971, 
@@ -36,8 +36,8 @@
     2525768.19921245, 2552042.15698883, 2627477.95656714, 2738656.931964
     ), total_wage_bill_end = c(2525768.19921245, 2552042.15698883, 
     2627477.95656714, 2738656.931964, 2902955.43860313)), row.names = c(NA, 
-    -5L), class = "data.frame"), register = list(rows = 422L, pension_total = 176158.779290666, 
-        final_salary_total = 303779.719451438))
+    -5L), class = "data.frame"), register = list(rows = 422L, pension_total = 1158753.60885465, 
+        final_salary_total = 1073668.47945144))
 
 # characterisation B: default names throughout, gross salary as pay, no allowances
 

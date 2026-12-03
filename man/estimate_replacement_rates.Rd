@@ -53,6 +53,9 @@ are active, however many periods earlier (a pension can start some
 periods after the last salary).
 }
 
+"Pay" is every salary column in \code{salary_cols} on all their contracts, added
+up, so with pay in parts both sides compare totals.
+
 Pay is the total on all their contracts at that snapshot, as
 \code{\link[=prepare_retiree_data]{prepare_retiree_data()}} counts it. People seen only as pensioners (retired
 before the panel starts) have no salary to compare, and are left out.

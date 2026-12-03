@@ -406,9 +406,13 @@ compute_retirement_summary <- function(retirees_dt, contract_dt = NULL) {
 #' Fills any \code{NA} age or tenure values (e.g. when the data hold no tenure
 #' column, so \code{select_retirees()} left \code{tenure_years} blank) from the
 #' source data, and selects one primary contract per retiree via
-#' \code{\link{get_primary_contract}}.  Their \code{salary_cols} is then replaced
-#' by their pay on all their active contracts added up, because a retiree leaves
-#' every job they hold.  Their other columns come from the main contract.
+#' \code{\link{get_primary_contract}}.  Each of their \code{salary_cols} is then
+#' replaced by that part of their pay on all their active contracts added up,
+#' because a retiree leaves every job they hold.  A part blank on every contract
+#' counts as 0, so a pension formula naming the parts (e.g.
+#' \code{base_salary_lcu + seniority_lcu}) still works; every part is blank only
+#' when the person has no pay recorded at all.  Their other columns come from the
+#' main contract.
 #'
 #' @param eligibility_dt data.table.  Output of \code{\link{select_retirees}}
 #'   with columns \code{personnel_id_col}, \code{retire}, \code{age},
@@ -440,8 +444,9 @@ compute_retirement_summary <- function(retirees_dt, contract_dt = NULL) {
 #' }
 #'
 #' @return data.table.  One row per retiree with all primary contract columns,
-#'   \code{salary_cols} holding their pay on all contracts added up (blank only if
-#'   every contract is blank), plus \code{age} and \code{tenure_years}.
+#'   each of \code{salary_cols} holding that part of their pay on all contracts
+#'   added up (blank only if they have no pay recorded at all), plus \code{age}
+#'   and \code{tenure_years}.
 #'   Returns an empty \code{data.table()} (zero rows, no columns) when
 #'   \code{eligibility_dt} contains no retirees.
 #' @keywords internal
@@ -520,9 +525,15 @@ prepare_retiree_data <- function(eligibility_dt,
   )
 
   # The person's pay is what they earn on all their contracts: a retiree with two
-  # jobs leaves both, so both count towards the pension and the savings.
-  total_pay <- retiree_contracts[, .(pay = .total_pay(get(salary_col))), by = personnel_id_col]
-  primary_contracts[, (salary_col) := total_pay[.SD, on = personnel_id_col, pay]]
+  # jobs leaves both, so both count towards the pension and the savings. Each
+  # salary part is added up over their contracts, a blank counting as 0, so a
+  # formula can name the parts; all parts stay blank only when the person has no
+  # pay recorded in any part on any contract.
+  parts <- retiree_contracts[, c(lapply(.SD, function(x) sum(as.numeric(x), na.rm = TRUE)),
+                                 .(.no_pay = all(is.na(unlist(.SD))))),
+                             by = personnel_id_col, .SDcols = salary_col]
+  parts[(.no_pay), (salary_col) := NA_real_]
+  primary_contracts[parts, (salary_col) := mget(paste0("i.", salary_col)), on = personnel_id_col]
 
   # Add age, tenure and, from select_retirees(), why each person retires
   keep <- intersect(c(personnel_id_col, "age", "tenure_years", "retire_reason"),
@@ -783,6 +794,9 @@ compute_status_quo_retirements <- function(pool, rates, column_spec_args) {
 #'   are active, however many periods earlier (a pension can start some
 #'   periods after the last salary).
 #'
+#' "Pay" is every salary column in `salary_cols` on all their contracts, added
+#' up, so with pay in parts both sides compare totals.
+#'
 #' Pay is the total on all their contracts at that snapshot, as
 #' [prepare_retiree_data()] counts it. People seen only as pensioners (retired
 #' before the panel starts) have no salary to compare, and are left out.
@@ -831,7 +845,6 @@ estimate_replacement_rates <- function(contract_dt,
                                        group_cols = NULL,
                                        column_spec_args = define_column_spec()) {
   .check_column_spec(column_spec_args)
-  .stop_if_several_salary_cols(column_spec_args, "estimate_replacement_rates")  # temporary
   cols <- column_spec_args
   validate_datatable(contract_dt, "contract_dt")
   validate_datatable(personnel_dt, "personnel_dt")
@@ -879,10 +892,11 @@ estimate_replacement_rates <- function(contract_dt,
              on = c(id = cols$personnel_id_col)]
   }
 
-  # 4. Pay on all contracts, added up only for these people at these dates
+  # 4. Pay on all contracts and every salary column, added up only for these
+  #    people at these dates
   pay_on <- function(dates) {
     contract_dt[.(retirees$id, dates), on = c(cols$personnel_id_col, cols$ref_date_col),
-                sum(get(cols$salary_cols), na.rm = TRUE), by = .EACHI]$V1
+                sum(unlist(.SD), na.rm = TRUE), by = .EACHI, .SDcols = cols$salary_cols]$V1
   }
   retirees[, `:=`(last_salary = pay_on(last_date), first_pension = pay_on(pension_date))]
 

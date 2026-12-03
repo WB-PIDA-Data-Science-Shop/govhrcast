@@ -11,6 +11,7 @@ define_column_spec(
   start_date_col = "start_date",
   end_date_col = "end_date",
   salary_cols = "gross_salary_lcu",
+  gross_col = "gross_salary_lcu",
   contract_type_col = "contract_type",
   status_col = "employment_status",
   age_col = "age",
@@ -43,8 +44,18 @@ everyone on the payroll. Each part needs its own pay table (see
 
 \code{gross_salary_lcu} already holds every other part and the allowances, so
 list it alone, and not with an allowance policy: either would count pay
-twice, and \code{\link[=simulate_horizon]{simulate_horizon()}} stops. For now, several columns work only
-with the retirement module off: it stops with an error until it is updated.}
+twice, and \code{\link[=simulate_horizon]{simulate_horizon()}} stops. A new retiree's pension goes in the
+first column listed, the others left blank on their pension row.}
+
+\item{gross_col}{String. Gross pay: total pay, every pay part and the
+allowances included. Default \code{"gross_salary_lcu"}, its name in govhr's
+dictionary; change it only if your data name it otherwise. It is used two
+ways. First, it guards against counting pay twice: listed in \code{salary_cols},
+it must be listed alone and without an allowance policy. Second, in the
+microdata \code{\link[=simulate_horizon]{simulate_horizon()}} returns, each projected year's gross pay is
+rebuilt as the salary columns plus the simulated allowances, so it means
+the same as in your history. When it is the only salary column it is
+simulated directly and left as it is.}
 
 \item{contract_type_col}{String. The contract type, which says who is on the
 payroll and who holds a pension. Default \code{"contract_type"}.}

@@ -431,9 +431,12 @@ pension_hybrid <- function(db, dc) {
 #' arithmetic-only formula string, evaluated safely against a restricted set
 #' of operators -- see \code{\link{validate_pension_formula}} for the full
 #' allow-list.  The formula may reference any column present on the retiree
-#' data at simulation time (e.g. \code{"base_salary_lcu"}).  Years of service
-#' are always available as \code{tenure_years}, whatever the tenure column in
-#' your data is called.
+#' data at simulation time (e.g. \code{"base_salary_lcu"}).  Each salary column
+#' holds that part of the retiree's pay added up over all their contracts, a
+#' part they have on no contract counting 0, so with pay in parts you can add
+#' them up in the formula: \code{"(base_salary_lcu + seniority_lcu) * 0.02 *
+#' tenure_years"}.  Years of service are always available as
+#' \code{tenure_years}, whatever the tenure column in your data is called.
 #'
 #' @param pension_formula Character scalar.  An arithmetic R expression
 #'   string, e.g. \code{"pmin(base_salary_lcu * 0.02 * tenure_years,

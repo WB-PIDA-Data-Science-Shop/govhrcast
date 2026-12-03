@@ -54,14 +54,16 @@ NULL
 #'       hybrid).}
 #'     \item{\code{flat_amount}}{Numeric. Uniform pension amount (flat only).}
 #'   }
-#' @param salary_col Character.  The pay column, which wage-based pensions are
-#'   calculated from.  Default \code{"gross_salary_lcu"}.
+#' @param salary_cols Character.  The pay columns, as in
+#'   \code{\link{define_column_spec}}.  Wage-based pensions (DB, hybrid, rate)
+#'   are calculated from them added up, a blank part counting as 0.  Default
+#'   \code{"gross_salary_lcu"}.
 #'
 #' @return Numeric vector of length \code{nrow(retirees_dt)} giving the
 #'   periodic pension amount for each retiree.  Order matches the row order
 #'   of \code{retirees_dt}.
 #' @keywords internal
-compute_pension <- function(retirees_dt, salary_col = "gross_salary_lcu") {
+compute_pension <- function(retirees_dt, salary_cols = "gross_salary_lcu") {
 
   result <- numeric(nrow(retirees_dt))
 
@@ -70,11 +72,11 @@ compute_pension <- function(retirees_dt, salary_col = "gross_salary_lcu") {
     dt_sub <- retirees_dt[idx]
     result[idx] <- switch(
       ptype,
-      "db"     = compute_db_pension(dt_sub, salary_col),
+      "db"     = compute_db_pension(dt_sub, salary_cols),
       "dc"     = compute_dc_pension(dt_sub),
       "flat"   = compute_flat_pension(dt_sub),
-      "hybrid" = compute_hybrid_pension(dt_sub, salary_col),
-      "rate"   = compute_rate_pension(dt_sub, salary_col),
+      "hybrid" = compute_hybrid_pension(dt_sub, salary_cols),
+      "rate"   = compute_rate_pension(dt_sub, salary_cols),
       "custom" = compute_custom_pension(dt_sub),
       stop("Unknown pension policy type: ", ptype, call. = FALSE)
     )
@@ -93,9 +95,9 @@ compute_pension <- function(retirees_dt, salary_col = "gross_salary_lcu") {
 #'
 #' @param dt data.table.  Retiree subset (\code{pension_type == "db"}).
 #'   Required columns: \code{accrual_rate} (numeric), \code{tenure_years}
-#'   (numeric) and the pay column.  Optional: \code{max_years} (numeric or
+#'   (numeric) and the pay columns.  Optional: \code{max_years} (numeric or
 #'   \code{NA}), \code{replacement_cap} (numeric or \code{NA}).
-#' @param salary_col Character.  The pay column.  Default
+#' @param salary_cols Character.  The pay columns, added up.  Default
 #'   \code{"gross_salary_lcu"}.
 #'
 #' @details
@@ -106,7 +108,7 @@ compute_pension <- function(retirees_dt, salary_col = "gross_salary_lcu") {
 #'   \item \eqn{\alpha_i} = \code{accrual_rate} (e.g. 0.02 = 2% per year),
 #'   \item \eqn{s_i} = \code{tenure_years},
 #'   \item \eqn{S^{\max}} = \code{max_years} (\code{NA} = uncapped),
-#'   \item \eqn{w_i} = wage from the pay column,
+#'   \item \eqn{w_i} = wage: the pay columns added up, a blank part counting 0,
 #'   \item \eqn{c_i} = \code{replacement_cap} (\code{NA} = uncapped).
 #' }
 #' \code{pmax(pension, 0)} is applied to prevent negative pensions from
@@ -115,19 +117,21 @@ compute_pension <- function(retirees_dt, salary_col = "gross_salary_lcu") {
 #' @return Numeric vector of DB pension amounts (length \code{nrow(dt)}).
 #'   Returns \code{numeric(0)} when \code{nrow(dt) == 0L}.
 #' @keywords internal
-compute_db_pension <- function(dt, salary_col = "gross_salary_lcu") {
+compute_db_pension <- function(dt, salary_cols = "gross_salary_lcu") {
 
   if (nrow(dt) == 0L) return(numeric(0))
 
-  if (!salary_col %in% names(dt))
-    stop("compute_db_pension: pay column '", salary_col, "' not found in retirees_dt",
+  absent <- setdiff(salary_cols, names(dt))
+  if (length(absent) > 0L)
+    stop("compute_db_pension: pay column '", absent[1L], "' not found in retirees_dt",
          call. = FALSE)
 
   if (!"accrual_rate" %in% names(dt))
     stop("compute_db_pension: 'accrual_rate' column not found in retirees_dt",
          call. = FALSE)
 
-  wage <- dt[[salary_col]]
+  # The wage is every salary part added up
+  wage <- .sum_salary_cols(dt, salary_cols)
 
   # Apply service cap if present (NA = no cap)
   if ("max_years" %in% names(dt) && !all(is.na(dt$max_years))) {
@@ -240,14 +244,14 @@ compute_flat_pension <- function(dt) {
 #' @param dt data.table.  Retiree subset (\code{pension_type == "hybrid"}).
 #'   Must contain all columns required by \code{\link{compute_db_pension}} and
 #'   \code{\link{compute_dc_pension}}.
-#' @param salary_col Character.  The pay column, for the DB pillar.  Default
+#' @param salary_cols Character.  The pay columns, added up, for the DB pillar.  Default
 #'   \code{"gross_salary_lcu"}.
 #'
 #' @return Numeric vector of hybrid pension amounts (length \code{nrow(dt)}).
 #'   Returns \code{numeric(0)} when \code{nrow(dt) == 0L}.
 #' @keywords internal
-compute_hybrid_pension <- function(dt, salary_col = "gross_salary_lcu") {
-  compute_db_pension(dt, salary_col) + compute_dc_pension(dt)
+compute_hybrid_pension <- function(dt, salary_cols = "gross_salary_lcu") {
+  compute_db_pension(dt, salary_cols) + compute_dc_pension(dt)
 }
 
 
@@ -262,31 +266,33 @@ compute_hybrid_pension <- function(dt, salary_col = "gross_salary_lcu") {
 #'
 #' @param dt data.table. Retiree subset (\code{pension_type == "rate"}).
 #'   Required columns: \code{pension_rate} (numeric, e.g. \code{0.15}) and the
-#'   pay column.
-#' @param salary_col Character.  The pay column.  Default
+#'   pay columns.
+#' @param salary_cols Character.  The pay columns, added up.  Default
 #'   \code{"gross_salary_lcu"}.
 #'
 #' @details
 #' \strong{Formula:}
 #' \deqn{P_i = r_i \cdot w_i}
-#' where \eqn{r_i} = \code{pension_rate} and \eqn{w_i} = wage from the
-#' pay column. \code{pmax(pension, 0)} prevents
+#' where \eqn{r_i} = \code{pension_rate} and \eqn{w_i} = wage: the pay
+#' columns added up, a blank part counting 0. \code{pmax(pension, 0)} prevents
 #' negative pensions from non-positive rates or wages.
 #'
 #' @return Numeric vector of pension amounts (length \code{nrow(dt)}).
 #'   Returns \code{numeric(0)} when \code{nrow(dt) == 0L}.
 #' @keywords internal
-compute_rate_pension <- function(dt, salary_col = "gross_salary_lcu") {
+compute_rate_pension <- function(dt, salary_cols = "gross_salary_lcu") {
   if (nrow(dt) == 0L) return(numeric(0))
 
-  if (!salary_col %in% names(dt))
-    stop("compute_rate_pension: pay column '", salary_col, "' not found in retirees_dt",
+  absent <- setdiff(salary_cols, names(dt))
+  if (length(absent) > 0L)
+    stop("compute_rate_pension: pay column '", absent[1L], "' not found in retirees_dt",
          call. = FALSE)
   if (!"pension_rate" %in% names(dt))
     stop("compute_rate_pension: 'pension_rate' column not found in retirees_dt",
          call. = FALSE)
 
-  pmax(dt$pension_rate * dt[[salary_col]], 0)
+  # The wage is every salary part added up
+  pmax(dt$pension_rate * .sum_salary_cols(dt, salary_cols), 0)
 }
 
 

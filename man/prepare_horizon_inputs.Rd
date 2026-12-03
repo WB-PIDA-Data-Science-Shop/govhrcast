@@ -114,9 +114,9 @@ are not modelled.
 \strong{When allowances are modelled, \code{salary_cols} should be base
 pay} (e.g. \code{"base_salary_lcu"}), not a gross salary that already
 includes allowances -- otherwise allowances are counted twice.  See
-\code{\link{simulate_allowances}}.  The allowance ledger is returned in
-\code{$allowance_dt} but is not accepted as an input; to chain several
-runs, combine their ledgers with \code{data.table::rbindlist()}.}
+\code{\link{simulate_allowances}}.  The simulated allowances come back in
+\code{$allowance_dt}; to chain several runs, combine those tables with
+\code{data.table::rbindlist()}.}
 
 \item{salary_growth_rate}{Number, or one number per year (a vector of
 length \code{n_periods}).  Annual salary inflation applied to salaries
@@ -171,8 +171,11 @@ rate per year.}
 \description{
 Everything \code{\link{simulate_horizon}()} does before its period loop: it
 checks the inputs, fills in the status-quo rates from the full panel, cuts
-the data to the starting snapshot, sets existing pensioners aside onto the
-pensioner register, fills in age and tenure where they are missing, and
+the data to the starting snapshot, puts existing pensioners on the pensioner
+register (their pension rows stay in the tables, typed \code{"pensioner"} and
+off the payroll, so every simulated year still shows them, and someone with a
+pension and nothing on the payroll gets the status \code{"pensioner"}), fills
+in age and tenure where they are missing, and
 measures what allowances cost at the start.  It returns only what the loop
 and the result need.
 }

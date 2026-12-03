@@ -4,10 +4,13 @@
 \alias{.check_salary_cols_overlap}
 \title{Check the Salary Columns Do Not Count Pay Twice}
 \usage{
-.check_salary_cols_overlap(salary_cols, simulate_allowances)
+.check_salary_cols_overlap(salary_cols, gross_col, simulate_allowances)
 }
 \arguments{
 \item{salary_cols}{Character. The salary columns.}
+
+\item{gross_col}{Character. The gross pay column, \code{gross_salary_lcu} in the
+dictionary, from \code{column_spec_args$gross_col}.}
 
 \item{simulate_allowances}{Logical. Whether an allowance policy is set.}
 }

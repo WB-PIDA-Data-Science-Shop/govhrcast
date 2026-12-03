@@ -8,8 +8,11 @@
 #' 2. When the data hold several snapshots, keeps the one nearest `as_of_date`
 #'    (but not after it).
 #' 3. Picks who retires, with [select_retirees()].
-#' 4. Works out each retiree's pension, with [compute_pension()].
-#' 5. Closes the retirees' contracts and marks them as pensioners.
+#' 4. Works out each retiree's pension, with [compute_pension()], from their
+#'    total pay: every salary column on every contract they hold, added up.
+#' 5. Turns each retiree's main contract into their pension row (the pension in
+#'    the first salary column, the others blank), ends any other job they hold,
+#'    and marks them as pensioners.
 #' 6. Summarises the year's retirements.
 #'
 #' It covers one year. For a projection over several years, use
@@ -57,11 +60,14 @@
 #'   * `ref_date_col` (`"ref_date"`): the snapshot date of a panel.
 #'   * `start_date_col`, `end_date_col` (`"start_date"`, `"end_date"`): which
 #'     contracts are active; retiring contracts end on `as_of_date`.
-#'   * `salary_cols` (`"gross_salary_lcu"`): pay. Picks each retiree's main
-#'     contract, is what pay-based pensions are worked out from, and is set to
-#'     0 on the contracts that close.
-#'   * `contract_type_col` (`"contract_type"`): closing contracts become
-#'     `"pensioner"`; `active_types` in the policy reads it.
+#'   * `salary_cols` (`"gross_salary_lcu"`): pay, one column or several added
+#'     up. Picks each retiree's main contract and is what pay-based pensions are
+#'     worked out from. On the pension row the first column holds the pension
+#'     and the others are blank; other jobs that end keep their pay. Returned as
+#'     decimals, so a pension is never cut to a whole number.
+#'   * `contract_type_col` (`"contract_type"`): the main contract becomes
+#'     `"pensioner"`, other jobs `"inactive"`; `active_types` in the policy
+#'     reads it.
 #'   * `status_col` (`"employment_status"`): set to `"pensioner"` for retirees.
 #'   * `age_col`, `tenure_col` (`"age"`, `"personnel_tenure"`): age and years of
 #'     service, read when the policy uses them.
@@ -116,7 +122,6 @@ simulate_retirement <- function(contract_dt,
   # 1. Check the column names and the pension part of the policy. Who retires
   #    is checked by select_retirees() below, before anyone is picked.
   .check_column_spec(column_spec_args)
-  .stop_if_several_salary_cols(column_spec_args, "simulate_retirement")  # temporary
   check_retirement_pension_inputs(policy_params)
   cols             <- column_spec_args
   personnel_id_col <- cols$personnel_id_col
@@ -126,6 +131,9 @@ simulate_retirement <- function(contract_dt,
   # place, and the caller's tables must not change
   contract_dt  <- data.table::setDT(data.table::copy(contract_dt))
   personnel_dt <- data.table::setDT(data.table::copy(personnel_dt))
+  # Pay as decimals, so a pension written into a whole-number column is not cut
+  .salary_cols_ <- intersect(cols$salary_cols, names(contract_dt))
+  contract_dt[, (.salary_cols_) := lapply(.SD, as.numeric), .SDcols = .salary_cols_]
 
   # 2. With a panel, keep the snapshot nearest as_of_date (but not after it)
   if (ref_date_col %in% names(contract_dt)) {

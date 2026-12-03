@@ -36,8 +36,9 @@ and \code{salary_cols} (picks the primary contract; the pension wage base).}
 }
 \value{
 data.table.  One row per retiree with all primary contract columns,
-\code{salary_cols} holding their pay on all contracts added up (blank only if
-every contract is blank), plus \code{age} and \code{tenure_years}.
+each of \code{salary_cols} holding that part of their pay on all contracts
+added up (blank only if they have no pay recorded at all), plus \code{age}
+and \code{tenure_years}.
 Returns an empty \code{data.table()} (zero rows, no columns) when
 \code{eligibility_dt} contains no retirees.
 }
@@ -47,9 +48,13 @@ salary and contract information required for pension formula evaluation.
 Fills any \code{NA} age or tenure values (e.g. when the data hold no tenure
 column, so \code{select_retirees()} left \code{tenure_years} blank) from the
 source data, and selects one primary contract per retiree via
-\code{\link{get_primary_contract}}.  Their \code{salary_cols} is then replaced
-by their pay on all their active contracts added up, because a retiree leaves
-every job they hold.  Their other columns come from the main contract.
+\code{\link{get_primary_contract}}.  Each of their \code{salary_cols} is then
+replaced by that part of their pay on all their active contracts added up,
+because a retiree leaves every job they hold.  A part blank on every contract
+counts as 0, so a pension formula naming the parts (e.g.
+\code{base_salary_lcu + seniority_lcu}) still works; every part is blank only
+when the person has no pay recorded at all.  Their other columns come from the
+main contract.
 }
 \details{
 \strong{Fill logic for missing metrics:}

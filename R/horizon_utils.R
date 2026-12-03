@@ -47,7 +47,8 @@
 #' Say What Share of Gross Pay the Salary Columns Cover
 #'
 #' @description
-#' When the data holds `gross_salary_lcu` (total pay, in govhr's dictionary) but
+#' When the data holds gross pay (`gross_col`, `gross_salary_lcu` in govhr's
+#' dictionary: total pay) but
 #' the salary columns are other columns, any pay in neither them nor the
 #' simulated allowances is left out of the wage bill. Called once by
 #' `prepare_horizon_inputs()`, this prints a message giving the share of gross
@@ -59,21 +60,22 @@
 #' @param contract_type_col Character. The contract type column, to find who is
 #'   on the payroll.
 #' @param salary_cols Character. The salary columns.
+#' @param gross_col Character. The gross pay column, from
+#'   `column_spec_args$gross_col`.
 #' @param simulate_allowances Logical. Whether an allowance policy is set; the
 #'   message then says the allowances may make up the rest.
 #'
 #' @return `NULL`, invisibly.
 #'
 #' @keywords internal
-.report_salary_cols_coverage <- function(contract_dt, contract_type_col, salary_cols,
+.report_salary_cols_coverage <- function(contract_dt, contract_type_col, salary_cols, gross_col,
                                          simulate_allowances) {
-  gross <- "gross_salary_lcu"
-  if (!gross %in% names(contract_dt) || gross %in% salary_cols) return(invisible(NULL))
-  total   <- .active_wage_bill(contract_dt, contract_type_col, gross)
+  if (!gross_col %in% names(contract_dt) || gross_col %in% salary_cols) return(invisible(NULL))
+  total   <- .active_wage_bill(contract_dt, contract_type_col, gross_col)
   covered <- .active_wage_bill(contract_dt, contract_type_col, salary_cols)
   if (total > 0 && covered < total) {
     message("simulate_horizon: the salary columns (", paste(salary_cols, collapse = ", "),
-            ") add up to ", round(100 * covered / total, 1), "% of gross_salary_lcu at the ",
+            ") add up to ", round(100 * covered / total, 1), "% of ", gross_col, " at the ",
             "start. The rest (allowances, other pay) is not in the wage bill",
             if (simulate_allowances) " unless the allowance policy adds it" else "", ".")
   }
@@ -125,4 +127,59 @@
     day   = date + as.integer(n),
     stop(".advance_period: unknown unit '", unit, "'", call. = FALSE)
   )
+}
+
+#' Set the Dictionary's Pay Columns on One Year's Snapshot
+#'
+#' @description
+#' Makes a simulated year's contracts read like govhr data, so the returned
+#' microdata can be analysed and plotted like the input (e.g. in govhrapp).
+#' Called by `simulate_horizon()` on each year's returned snapshot only, never
+#' on the tables the simulation carries on with. Only columns the data hold are
+#' touched:
+#' - `allowance_lcu`: the contract's simulated allowances that year, all types
+#'   added up; blank with no allowance policy, or for a contract with no
+#'   allowance (e.g. a pension row).
+#' - The gross column (`gross_col`, `gross_salary_lcu` in the dictionary): the
+#'   salary columns added up plus those allowances, a blank part counting 0;
+#'   blank only when there is neither. On a pension row it is the pension.
+#' - `base_salary_lcu` and `net_salary_lcu`, when they are not salary columns:
+#'   blank, since they are not simulated.
+#'
+#' A column listed in `salary_cols` is left as simulated. `allowance_lcu`,
+#' `base_salary_lcu` and `net_salary_lcu` are the dictionary's fixed names; only
+#' gross pay can be renamed, through `column_spec_args`.
+#'
+#' @param ct data.table. One year's contract snapshot; changed in place.
+#' @param year_allowances data.table or `NULL`. That year's rows of the
+#'   allowance ledger (`amount` per person, contract and type), or `NULL` when
+#'   no allowances are simulated.
+#' @param salary_cols Character. The salary columns, from
+#'   `column_spec_args$salary_cols`.
+#' @param gross_col Character. The gross pay column, from
+#'   `column_spec_args$gross_col`.
+#' @param personnel_id_col,contract_id_col Character. The person and contract
+#'   ID columns, in both tables. Allowances are matched on both, since two
+#'   people may share a contract ID.
+#' @return `ct`, with the pay columns set.
+#' @keywords internal
+.set_dictionary_pay <- function(ct, year_allowances, salary_cols, gross_col,
+                                personnel_id_col, contract_id_col) {
+  alw <- rep(NA_real_, nrow(ct))
+  if (!is.null(year_allowances)) {
+    # By person and contract: two people may share a contract ID
+    keys <- c(personnel_id_col, contract_id_col)
+    alw <- year_allowances[, list(amount = sum(amount)), by = keys][ct, on = keys, amount]
+  }
+  if ("allowance_lcu" %in% names(ct) && !"allowance_lcu" %in% salary_cols) {
+    ct[, ("allowance_lcu") := alw]
+  }
+  if (gross_col %in% names(ct) && !gross_col %in% salary_cols) {
+    # The same rule as pay itself: blank parts add 0, blank only when all are
+    parts <- list(pay = .sum_salary_cols(ct, salary_cols), allowances = alw)
+    ct[, (gross_col) := .sum_salary_cols(parts, c("pay", "allowances"))]
+  }
+  blank <- setdiff(intersect(c("base_salary_lcu", "net_salary_lcu"), names(ct)), salary_cols)
+  if (length(blank) > 0L) ct[, (blank) := NA_real_]
+  ct[]
 }

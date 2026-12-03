@@ -102,12 +102,12 @@ test_that("compute_exit_effect: tolerates NA values", {
 
 test_that("compute_exit_effect: returns 0 when salary_col missing", {
   dt <- data.table::data.table(other_col = c(1, 2))
-  expect_equal(compute_exit_effect(dt, salary_col = "gross_salary_lcu"), 0)
+  expect_equal(compute_exit_effect(dt, salary_cols = "gross_salary_lcu"), 0)
 })
 
 test_that("compute_exit_effect: respects custom salary_col name", {
   dt <- data.table::data.table(my_sal = c(500, 1500))
-  expect_equal(compute_exit_effect(dt, salary_col = "my_sal"), 2000)
+  expect_equal(compute_exit_effect(dt, salary_cols = "my_sal"), 2000)
 })
 
 
@@ -2341,9 +2341,9 @@ test_that("Block G: a contract that never changes group grows its allowance at a
     baseline_date           = as.Date("2020-01-01"),
     output_control_args = define_output_control(return_microdata = TRUE)
   )
-  led <- res$allowance_dt[contract_id == "C1" & allowance_type == "hazard"][order(period_date)]
+  led <- res$allowance_dt[contract_id == "C1" & allowance_type == "hazard"][order(ref_date)]
   expect_equal(nrow(led), 3L)
-  expect_equal(led$amount, 100 * 1.10^(1:3))
+  expect_equal(led$allowance_lcu, 100 * 1.10^(1:3))
 })
 
 test_that("Block G: allowance_dt is gated behind return_microdata", {

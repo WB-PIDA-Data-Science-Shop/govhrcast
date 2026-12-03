@@ -15,6 +15,7 @@ simulate_horizon(
   movement_policy = NULL,
   hiring_policy = NULL,
   allowance_policy = NULL,
+  allowance_dt = NULL,
   salary_growth_rate = 0,
   pension_cola_rate = salary_growth_rate,
   allowance_growth_rate = 0,
@@ -117,9 +118,23 @@ are not modelled.
 \strong{When allowances are modelled, \code{salary_cols} should be base
 pay} (e.g. \code{"base_salary_lcu"}), not a gross salary that already
 includes allowances -- otherwise allowances are counted twice.  See
-\code{\link{simulate_allowances}}.  The allowance ledger is returned in
-\code{$allowance_dt} but is not accepted as an input; to chain several
-runs, combine their ledgers with \code{data.table::rbindlist()}.}
+\code{\link{simulate_allowances}}.  The simulated allowances come back in
+\code{$allowance_dt}; to chain several runs, combine those tables with
+\code{data.table::rbindlist()}.}
+
+\item{allowance_dt}{data.table or \code{NULL}.  Your allowance history, as
+govhr's allowance module holds it (e.g. \code{bra_hrmis_allowance}): one row
+per contract, allowance type and snapshot, with the person and contract ID
+columns, \code{allowance_type} and \code{allowance_lcu} (and the snapshot
+date in \code{ref_date_col}).  It does not change the simulation: its rows up
+to \code{baseline_date} are only put in front of the simulated years in
+\code{$allowance_dt}, so history and projection come back as one table, the
+way \code{$contract_dt} does.  Checked before any work starts.  Default
+\code{NULL}: \code{$allowance_dt} holds the simulated years only.
+
+This is not the same layout as \code{simulate_scenario()}'s
+\code{allowance_dt}, which is the running ledger (\code{amount},
+\code{period_date}) one year hands to the next.}
 
 \item{salary_growth_rate}{Number, or one number per year (a vector of
 length \code{n_periods}).  Annual salary inflation applied to salaries
@@ -217,11 +232,34 @@ projected year, dated in \code{ref_date_col} at the end of that year
 (\code{baseline_date} plus 1 year, plus 2 years, ...).  A table without
 \code{ref_date_col} comes back dated \code{baseline_date}.  Rows up to
 \code{baseline_date} are unchanged, so the result can go through the
-same analysis as the input.  Only when \code{return_microdata = TRUE}.
-Also person-level data.}
-\item{\code{$allowance_dt}}{Allowance ledger: one row per contract x
-allowance type x year.  Only when \code{return_microdata = TRUE}
-and allowances are modelled.}
+same analysis as the input.  Every projected year holds everyone still
+in the simulation: staff, pensioners (old and new) with their pension
+in the salary columns, and people who have left, typed
+\code{"inactive"}.  Only when \code{return_microdata = TRUE}.
+Also person-level data.  In the projected years the pay columns follow govhr's dictionary, so
+the result reads like the history (e.g. in govhrapp):
+\itemize{
+\item the salary columns as simulated;
+\item \code{allowance_lcu}: that contract's simulated allowances that
+year, all types added up; blank with no allowance policy or no
+allowance;
+\item gross pay (\code{gross_col} in \code{column_spec_args}): the
+salary columns plus those allowances, a blank part counting 0, for
+staff and pensioners alike; on a pension row it is the pension;
+\item \code{base_salary_lcu} and \code{net_salary_lcu}, when they are
+not salary columns: blank, since they are not simulated.
+}
+These three keep their dictionary names whatever \code{column_spec_args}
+says; only gross pay can be renamed.  Personnel rows of new hires have
+only the columns your personnel table has.}
+\item{\code{$allowance_dt}}{Allowances as govhr's allowance module holds
+them: your \code{allowance_dt} history up to \code{baseline_date}, then
+one row per contract, allowance type and projected year, with the
+person and contract IDs, \code{allowance_type}, \code{allowance_lcu} and
+the date in \code{ref_date_col}, the same date as that year's
+\code{$contract_dt} snapshot, so the two join.  Only when
+\code{return_microdata = TRUE}; \code{NULL} when there is neither an
+allowance policy nor an allowance history.}
 }
 }
 \description{
@@ -308,7 +346,10 @@ tenure column is filled in.
 
 \enumerate{
 \item \strong{Retirement} -- eligible staff retire; their pensions are
-recorded in \code{$pensioner_register}.
+recorded in \code{$pensioner_register}.  A pension is based on total
+pay: every salary column on every contract the person holds.  Their main
+contract becomes their pension row, with the pension in the first salary
+column; any other job ends.
 \item \strong{Other exits} -- resignations, dismissals and contracts
 not renewed.
 \item \strong{Promotions / transfers} -- staff move between groups
@@ -320,9 +361,11 @@ from then on they age, retire and exit like everyone else (see
 \code{\link{estimate_new_hire_profile}}).
 \item \strong{Allowances} -- allowance amounts are assigned to every
 active contract.
-\item \strong{Aging} -- age and tenure increase by one year.
-\item \strong{Inflation} -- salaries, the pay scale, pensions and
-allowance amounts grow by their growth rates.
+\item \strong{Aging} -- everyone ages a year, pensioners and people who
+have left included; staff also gain a year of tenure.
+\item \strong{Inflation} -- salaries, the pay scale, pensions (on the
+register and on the pension rows) and allowance amounts grow by their
+growth rates.
 }
 The order matters: people who retire or leave are not available to be
 promoted, and hiring sees the vacancies created earlier in the year.
@@ -345,7 +388,10 @@ included -- they are tracked separately in \code{$pensioner_register}.
 \code{salary_cols} is the pension, and several rows add up.  A pensioner
 with no amount stays on the register with a blank, and you get a message
 giving the count.  Every other row is staff, so someone with a pension
-and a working contract is on the register and on the payroll.
+and a working contract is on the register and on the payroll.  Pension
+rows stay in the tables every year, typed \code{"pensioner"}, and
+someone with a pension and nothing on the payroll gets the status
+\code{"pensioner"}, so they are never counted as staff.
 \item \strong{Blank \code{contract_type}:} this is missing data.  The row
 counts as staff if the person's status is \code{"active"}, and is off the
 payroll otherwise.

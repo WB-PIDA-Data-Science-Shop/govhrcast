@@ -540,7 +540,6 @@ check_retirement_selection_inputs <- function(contract_dt,
 
   # 1. The data and the date
   .check_column_spec(cols)
-  .stop_if_several_salary_cols(cols, "select_retirees")  # temporary
   validate_datatable(contract_dt, "contract_dt")
   validate_datatable(personnel_dt, "personnel_dt")
   validate_date_format(as_of_date, "as_of_date")
@@ -1065,8 +1064,17 @@ check_allowance_inputs <- function(contract_dt,
 #'
 #'   `gross_salary_lcu` already holds every other part and the allowances, so
 #'   list it alone, and not with an allowance policy: either would count pay
-#'   twice, and [simulate_horizon()] stops. For now, several columns work only
-#'   with the retirement module off: it stops with an error until it is updated.
+#'   twice, and [simulate_horizon()] stops. A new retiree's pension goes in the
+#'   first column listed, the others left blank on their pension row.
+#' @param gross_col String. Gross pay: total pay, every pay part and the
+#'   allowances included. Default `"gross_salary_lcu"`, its name in govhr's
+#'   dictionary; change it only if your data name it otherwise. It is used two
+#'   ways. First, it guards against counting pay twice: listed in `salary_cols`,
+#'   it must be listed alone and without an allowance policy. Second, in the
+#'   microdata [simulate_horizon()] returns, each projected year's gross pay is
+#'   rebuilt as the salary columns plus the simulated allowances, so it means
+#'   the same as in your history. When it is the only salary column it is
+#'   simulated directly and left as it is.
 #' @param contract_type_col String. The contract type, which says who is on the
 #'   payroll and who holds a pension. Default `"contract_type"`.
 #' @param status_col String. The person's employment status, in the personnel
@@ -1138,6 +1146,7 @@ define_column_spec <- function(personnel_id_col  = "personnel_id",
                                start_date_col    = "start_date",
                                end_date_col      = "end_date",
                                salary_cols       = "gross_salary_lcu",
+                               gross_col         = "gross_salary_lcu",
                                contract_type_col = "contract_type",
                                status_col        = "employment_status",
                                age_col           = "age",
@@ -1145,29 +1154,9 @@ define_column_spec <- function(personnel_id_col  = "personnel_id",
                                birth_date_col    = "birth_date",
                                hire_date_col     = NULL,
                                gender_col        = "gender") {
-  spec <- mget(names(formals()))   # all 13 arguments, as a named list
+  spec <- mget(names(formals()))   # all 14 arguments, as a named list
   .check_column_spec(spec)
   spec
-}
-
-#' Stop When a Module Cannot Add Several Salary Columns Up Yet
-#'
-#' @description
-#' Temporary, while each module is taught to add several salary columns up.
-#' Until it is, a module reading a single pay column would quietly use one of
-#' them or fail with an unclear error, so it stops here instead. Each stage of
-#' that work removes the calls for the modules it covers.
-#'
-#' @param column_spec_args Column names, from [define_column_spec()].
-#' @param fn Character. The function to name in the error.
-#' @return `invisible(TRUE)`; stops if `salary_cols` holds more than one column.
-#' @keywords internal
-.stop_if_several_salary_cols <- function(column_spec_args, fn) {
-  if (length(column_spec_args$salary_cols) > 1L) {
-    stop(fn, ": several salary columns are not supported here yet. ",
-         "Give one column in salary_cols.", call. = FALSE)
-  }
-  invisible(TRUE)
 }
 
 #' Check the Salary Columns Do Not Count Pay Twice
@@ -1182,12 +1171,14 @@ define_column_spec <- function(personnel_id_col  = "personnel_id",
 #' separately, from the data, by `.report_salary_cols_coverage()`.
 #'
 #' @param salary_cols Character. The salary columns.
+#' @param gross_col Character. The gross pay column, `gross_salary_lcu` in the
+#'   dictionary, from `column_spec_args$gross_col`.
 #' @param simulate_allowances Logical. Whether an allowance policy is set.
 #' @return `invisible(TRUE)`; stops on pay counted twice.
 #' @keywords internal
-.check_salary_cols_overlap <- function(salary_cols, simulate_allowances) {
-  if ("gross_salary_lcu" %in% salary_cols && (length(salary_cols) > 1L || simulate_allowances)) {
-    stop("salary_cols: gross_salary_lcu already includes all other pay and the allowances, ",
+.check_salary_cols_overlap <- function(salary_cols, gross_col, simulate_allowances) {
+  if (gross_col %in% salary_cols && (length(salary_cols) > 1L || simulate_allowances)) {
+    stop("salary_cols: ", gross_col, " already includes all other pay and the allowances, ",
          "so it cannot be listed with another pay column or with an allowance policy. ",
          "List the parts instead, e.g. base_salary_lcu.", call. = FALSE)
   }
@@ -1236,9 +1227,12 @@ define_column_spec <- function(personnel_id_col  = "personnel_id",
   }
 
   # Each column named once across all arguments. Every column carries the name
-  # of the argument that names it, salary_cols once per salary column.
-  named <- unlist(spec, use.names = FALSE)
-  names(named) <- rep(names(spec), lengths(spec))
+  # of the argument that names it, salary_cols once per salary column. gross_col
+  # may also be a salary column (gross pay as the pay measure, the default), so
+  # it is only compared with the other arguments.
+  checked <- if (spec$gross_col %in% salary_cols) setdiff(names(spec), "gross_col") else names(spec)
+  named <- unlist(spec[checked], use.names = FALSE)
+  names(named) <- rep(checked, lengths(spec[checked]))
   dup <- named[duplicated(named) | duplicated(named, fromLast = TRUE)]
   if (length(dup) > 0L) {
     col <- dup[[1L]]

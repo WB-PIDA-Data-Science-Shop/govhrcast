@@ -33,6 +33,7 @@ test_that("define_column_spec() with no arguments gives the govhr names", {
     start_date_col    = "start_date",
     end_date_col      = "end_date",
     salary_cols       = "gross_salary_lcu",
+    gross_col         = "gross_salary_lcu",
     contract_type_col = "contract_type",
     status_col        = "employment_status",
     age_col           = "age",
@@ -57,7 +58,7 @@ test_that("define_column_spec() changes only the columns it is given", {
 
 test_that("an optional column set to NULL stays in the spec, empty", {
   spec <- define_column_spec(age_col = NULL)
-  expect_length(spec, 13L)
+  expect_length(spec, 14L)
   expect_true("age_col" %in% names(spec))
   expect_null(spec$age_col)
 })
@@ -248,4 +249,10 @@ test_that("define_output_control() decides what simulate_horizon() returns", {
 test_that("a mapped column missing from the data is named with its argument and table", {
   expect_error(run_with(column_spec_args = define_column_spec(contract_type_col = "ctype")),
                "contract_type_col = 'ctype'.*not found in contract_dt")
+})
+
+test_that("gross_col may be a salary column, but not any other column", {
+  expect_no_error(define_column_spec(salary_cols = "bruto", gross_col = "bruto"))
+  expect_error(define_column_spec(gross_col = "contract_type"),
+               "gross_col and contract_type_col both name column 'contract_type'")
 })

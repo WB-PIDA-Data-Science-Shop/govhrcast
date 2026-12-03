@@ -93,11 +93,16 @@ test_that("no message when every pensioner has a pension amount", {
 test_that("someone with a pension and a working contract stays a person in the projection", {
   run <- suppressMessages(horizon_run(state_fixture()))
   expect_true("both" %in% projected(run$personnel_dt)$personnel_id)
-  expect_equal(projected(run$contract_dt)[personnel_id == "both", contract_type], "permanent")
-  # Pure pensioners leave the working tables
-  gone <- c("two_rows", "no_pay", "typed_row", "type_only")
-  expect_false(any(gone %in% projected(run$personnel_dt)$personnel_id))
-  expect_false(any(gone %in% projected(run$contract_dt)$personnel_id))
+  # Their working contract stays on the payroll; their pension row stays a pension row
+  expect_setequal(projected(run$contract_dt)[personnel_id == "both", contract_type],
+                  c("pensioner", "permanent"))
+  # Pure pensioners stay in the tables as pensioners, off the payroll
+  pensioners <- c("two_rows", "no_pay", "typed_row", "type_only")
+  expect_true(all(projected(run$contract_dt)[personnel_id %in% pensioners, contract_type] == "pensioner"))
+  expect_setequal(unique(projected(run$contract_dt)[contract_type == "pensioner", personnel_id]),
+                  c("both", pensioners))
+  expect_true(all(projected(run$personnel_dt)[personnel_id %in% pensioners, employment_status] == "pensioner"))
+  expect_setequal(unique(projected(run$personnel_dt)[personnel_id %in% pensioners, personnel_id]), pensioners)
 })
 
 test_that("a blank contract type on someone who is not active is off the payroll", {
@@ -262,7 +267,7 @@ test_that("downsizing leaves a person's pension row alone", {
 
 # -- Simulated retirees ------------------------------------------------------
 
-test_that("simulated retirees get the status pensioner and stop ageing", {
+test_that("simulated retirees get the status pensioner and keep ageing", {
   d <- ended_fixture()
   d$p[, age := c(70, 30)]
   run <- simulate_horizon(d$c, d$p, d$s, n_periods = 1L, baseline_date = start, seed = 1L,
@@ -270,7 +275,7 @@ test_that("simulated retirees get the status pensioner and stop ageing", {
                             retirement_rule_age_tenure(min_age = 60, min_tenure = 1), pension_flat(100)),
                           output_control_args = define_output_control(return_microdata = TRUE))
   expect_equal(projected(run$personnel_dt)[personnel_id == "ended", employment_status], "pensioner")
-  expect_equal(projected(run$personnel_dt)[personnel_id == "ended", age], 70)
+  expect_equal(projected(run$personnel_dt)[personnel_id == "ended", age], 71)
   expect_equal(projected(run$personnel_dt)[personnel_id == "open", employment_status], "active")
 })
 

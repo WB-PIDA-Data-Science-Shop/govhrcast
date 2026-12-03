@@ -4,7 +4,7 @@
 \alias{compute_pension}
 \title{Compute Pension Amounts}
 \usage{
-compute_pension(retirees_dt, salary_col = "gross_salary_lcu")
+compute_pension(retirees_dt, salary_cols = "gross_salary_lcu")
 }
 \arguments{
 \item{retirees_dt}{data.table.  Enriched retiree table produced by the
@@ -28,8 +28,10 @@ hybrid).}
 \item{\code{flat_amount}}{Numeric. Uniform pension amount (flat only).}
 }}
 
-\item{salary_col}{Character.  The pay column, which wage-based pensions are
-calculated from.  Default \code{"gross_salary_lcu"}.}
+\item{salary_cols}{Character.  The pay columns, as in
+\code{\link{define_column_spec}}.  Wage-based pensions (DB, hybrid, rate)
+are calculated from them added up, a blank part counting as 0.  Default
+\code{"gross_salary_lcu"}.}
 }
 \value{
 Numeric vector of length \code{nrow(retirees_dt)} giving the

@@ -12,27 +12,34 @@ NULL
 #' Update Contracts for Retirees
 #'
 #' @description
-#' Applies retirement state changes to \code{contract_dt} in a single
-#' \code{:=} expression.  All open contracts held by retiring personnel are
-#' simultaneously reclassified as \code{"pensioner"}, their closing date is
-#' stamped to \code{as_of_date}, and their salary is zeroed.
+#' Applies retirement to \code{contract_dt}.  Every contract a retiree holds on
+#' the payroll ends on \code{as_of_date}.  Their main contract becomes their
+#' pension row: type \code{"pensioner"}, the pension in the first salary
+#' column and the other salary columns blank, the way harmonized data hold a
+#' pension.  Any other job ends as \code{"inactive"} with its pay left as it
+#' was, the same as an exit.  Pension rows are off the payroll, so the pension
+#' never enters the wage bill; its cost is counted from the pensioner register.
 #'
 #' @param contract_dt data.table.  Contract register (modified in place by
 #'   \code{:=}).  Required columns: \code{personnel_id_col},
-#'   \code{contract_type_col}, \code{end_date_col}, \code{salary_cols}.
-#' @param retirees_dt data.table.  Table of confirmed retirees (\code{retire == 1})
-#'   produced by \code{\link{prepare_retiree_data}}.  Only the
-#'   \code{personnel_id_col} column is used here.
+#'   \code{contract_id_col}, \code{contract_type_col}, \code{end_date_col},
+#'   \code{salary_cols}.
+#' @param retirees_dt data.table.  The retirees as
+#'   \code{\link{prepare_retiree_data}} gives them, with their pension added:
+#'   \code{personnel_id_col}, \code{contract_id_col} (their main contract) and
+#'   \code{pension}.  The main contract is matched on the person and the
+#'   contract, so a contract ID someone else also holds is left alone.
 #' @param as_of_date Date.  The simulation period date.  Stamped as
 #'   \code{end_date_col} on all closing contracts.
 #' @param column_spec_args Complete column specification
 #'   (\code{define_column_spec()}), in the caller's column names. Keys read:
-#'   \code{personnel_id_col} (in both tables); \code{end_date_col} (set to
-#'   \code{as_of_date} for all closing contracts); \code{salary_cols} (set to
-#'   \code{0} to prevent double-counting: pension cost is tracked separately
-#'   via \code{pension_amount} in the pensioner register);
-#'   \code{contract_type_col} (set to \code{"pensioner"} for closing
-#'   contracts; contracts already off the payroll are skipped).
+#'   \code{personnel_id_col} and \code{contract_id_col} (in both tables);
+#'   \code{end_date_col} (set to \code{as_of_date} on every closing contract);
+#'   \code{salary_cols} (the first holds the pension on the pension row, the
+#'   rest are blanked there; other jobs keep their pay);
+#'   \code{contract_type_col} (\code{"pensioner"} for the main contract,
+#'   \code{"inactive"} for other jobs; contracts already off the payroll are
+#'   skipped).
 #'
 #' @section Data Integrity:
 #' \code{contract_dt} is modified in place via \code{data.table} \code{:=}.
@@ -47,8 +54,9 @@ update_contracts_for_retirees <- function(contract_dt,
                                           as_of_date,
                                           column_spec_args = define_column_spec()) {
   personnel_id_col  <- column_spec_args$personnel_id_col
+  contract_id_col   <- column_spec_args$contract_id_col
   end_date_col      <- column_spec_args$end_date_col
-  salary_col        <- column_spec_args$salary_cols
+  salary_cols       <- column_spec_args$salary_cols
   contract_type_col <- column_spec_args$contract_type_col
 
   # If no retirees, return unchanged
@@ -56,17 +64,19 @@ update_contracts_for_retirees <- function(contract_dt,
     return(contract_dt)
   }
 
-  # Unique set of retiring personnel — plain membership filter, no join needed
-  retiring_ids <- unique(retirees_dt[[personnel_id_col]])
+  # Every contract a retiring person holds on the payroll ends today, as an exit
+  # would, its pay left as it was. Rows already off the payroll are untouched.
+  leaving <- contract_dt[[personnel_id_col]] %in% retirees_dt[[personnel_id_col]] &
+    .on_payroll(contract_dt[[contract_type_col]])
+  contract_dt[leaving, c(contract_type_col, end_date_col) := list("inactive", as_of_date)]
 
-  # Mark every contract a retiring person holds on the payroll as "pensioner", in
-  # a single pass, even when they hold several. Rows already off the payroll are
-  # left untouched.
-  contract_dt[
-    get(personnel_id_col) %in% retiring_ids &
-      .on_payroll(get(contract_type_col)),
-    c(contract_type_col, end_date_col, salary_col) := list("pensioner", as_of_date, 0)
-  ]
+  # Their main contract becomes their pension row: the pension in the first
+  # salary column, the other salary columns blank, so the row reads as the
+  # pension, as it does in harmonized data. Matched on the person as well as the
+  # contract, so a contract ID another person also holds is left alone.
+  main <- c(personnel_id_col, contract_id_col)
+  contract_dt[retirees_dt, on = main, c(contract_type_col, salary_cols) := c(
+    list("pensioner", as.numeric(i.pension)), rep(list(NA_real_), length(salary_cols) - 1L))]
 
   return(contract_dt)
 }

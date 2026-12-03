@@ -4,14 +4,14 @@
 \alias{compute_rate_pension}
 \title{Compute Rate Pension}
 \usage{
-compute_rate_pension(dt, salary_col = "gross_salary_lcu")
+compute_rate_pension(dt, salary_cols = "gross_salary_lcu")
 }
 \arguments{
 \item{dt}{data.table. Retiree subset (\code{pension_type == "rate"}).
 Required columns: \code{pension_rate} (numeric, e.g. \code{0.15}) and the
-pay column.}
+pay columns.}
 
-\item{salary_col}{Character.  The pay column.  Default
+\item{salary_cols}{Character.  The pay columns, added up.  Default
 \code{"gross_salary_lcu"}.}
 }
 \value{
@@ -26,8 +26,8 @@ final salary (e.g. Botswana's 15\% defined-contribution scheme).
 \details{
 \strong{Formula:}
 \deqn{P_i = r_i \cdot w_i}
-where \eqn{r_i} = \code{pension_rate} and \eqn{w_i} = wage from the
-pay column. \code{pmax(pension, 0)} prevents
+where \eqn{r_i} = \code{pension_rate} and \eqn{w_i} = wage: the pay
+columns added up, a blank part counting 0. \code{pmax(pension, 0)} prevents
 negative pensions from non-positive rates or wages.
 }
 \keyword{internal}

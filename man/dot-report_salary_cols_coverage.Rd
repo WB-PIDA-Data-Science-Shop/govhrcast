@@ -8,6 +8,7 @@
   contract_dt,
   contract_type_col,
   salary_cols,
+  gross_col,
   simulate_allowances
 )
 }
@@ -19,6 +20,9 @@ on the payroll.}
 
 \item{salary_cols}{Character. The salary columns.}
 
+\item{gross_col}{Character. The gross pay column, from
+\code{column_spec_args$gross_col}.}
+
 \item{simulate_allowances}{Logical. Whether an allowance policy is set; the
 message then says the allowances may make up the rest.}
 }
@@ -26,7 +30,8 @@ message then says the allowances may make up the rest.}
 \code{NULL}, invisibly.
 }
 \description{
-When the data holds \code{gross_salary_lcu} (total pay, in govhr's dictionary) but
+When the data holds gross pay (\code{gross_col}, \code{gross_salary_lcu} in govhr's
+dictionary: total pay) but
 the salary columns are other columns, any pay in neither them nor the
 simulated allowances is left out of the wage bill. Called once by
 \code{prepare_horizon_inputs()}, this prints a message giving the share of gross

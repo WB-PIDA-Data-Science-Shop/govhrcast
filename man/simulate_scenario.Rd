@@ -157,18 +157,21 @@ estimates status-quo policies from historical data.  Operations are
 applied in this order:
 \enumerate{
 \item \strong{Snapshot A} -- record \code{wage_bill_start} and \code{n_headcount_start}.
-\item \strong{Retirement} -- remove retirees; accumulate \code{pensioner_register}.
+\item \strong{Retirement} -- retirees' main contract becomes their pension row (the
+pension in the first salary column), other jobs end; accumulate
+\code{pensioner_register}.
 \item \strong{Other exits} -- resignations, dismissals, contracts not renewed.
 \item \strong{Movements} -- apply promotions and transfers.
 \item \strong{Hiring} -- fill vacancies.
-\item \strong{Aging} -- increment \code{age_col} and \code{tenure_col}.
+\item \strong{Aging} -- everyone's \code{age_col} goes up, pensioners and people who
+have left included; only staff gain \code{tenure_col}.
 \item \strong{COLA} -- grow the salary table, contract salaries, a pay table passed
 to the hiring policy (by \code{salary_growth_rate}) and the allowance
 amounts (by \code{allowance_growth_rate}).
 \item \strong{Allowances} -- assign this year's grown allowance amounts to the
 contracts, after movements and hiring have settled who is in which group.
-\item \strong{Pension COLA} -- grow the pensions on the register by
-\code{pension_cola_rate}.
+\item \strong{Pension COLA} -- grow the pensions on the register, and on the
+pension rows, by \code{pension_cola_rate}.
 \item \strong{Snapshot B} -- record \code{wage_bill_end} and \code{n_headcount_end}.
 }
 }

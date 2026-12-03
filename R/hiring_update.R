@@ -372,6 +372,10 @@ update_state_with_adjustment <- function(contract_dt,
           personnel_id_col = personnel_id_col,
           status_col = status_col
         )
+        # The group values make the IDs unique; as columns they belong on the
+        # contracts, so personnel keeps only the columns it already has
+        extra <- setdiff(names(group_vals), names(personnel_dt))
+        if (length(extra) > 0L) new_personnel[, (extra) := NULL]
 
         # Generate new contracts
         new_contracts <- generate_new_contracts(

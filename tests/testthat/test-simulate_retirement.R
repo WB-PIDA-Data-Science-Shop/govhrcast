@@ -266,9 +266,10 @@ test_that("simulate_retirement handles retiree with multiple contracts", {
     policy_params = policy_params
   )
 
-  # P003 has 2 contracts; all contracts for a retiring person are marked 'pensioner'
+  # P003 has 2 contracts: the main one (C004, the later start) becomes the pension
+  # row; the other ends as inactive
   expect_equal(result$contract_dt[contract_id == "C004"]$contract_type, "pensioner")
-  expect_equal(result$contract_dt[contract_id == "C003"]$contract_type, "pensioner")
+  expect_equal(result$contract_dt[contract_id == "C003"]$contract_type, "inactive")
 })
 
 test_that("simulate_retirement does not modify original data", {

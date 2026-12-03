@@ -31,6 +31,7 @@ user_spec <- define_column_spec(
   start_date_col    = "inicio",
   end_date_col      = "fim",
   salary_cols       = "bruto",
+  gross_col         = "bruto",
   contract_type_col = "tipo",
   status_col        = "situacao",
   age_col           = "idade",

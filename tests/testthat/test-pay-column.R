@@ -35,8 +35,8 @@ test_that("new hires are paid in salary_col when hiring derives its own pay tabl
   hires <- new_contracts(run)
   expect_gt(nrow(hires), 0L)
   expect_false(anyNA(hires$base_salary_lcu))
-  # Nothing is written to a column the run does not use as pay
-  expect_true(all(is.na(hires$gross_salary_lcu)))
+  # Gross in the returned data is their pay, no allowances being simulated
+  expect_equal(hires$gross_salary_lcu, hires$base_salary_lcu)
 })
 
 test_that("the derived pay table is the mean of the group's pay in the pay table", {
