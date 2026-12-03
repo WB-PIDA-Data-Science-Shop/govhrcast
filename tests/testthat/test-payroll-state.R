@@ -107,7 +107,9 @@ test_that("someone with a pension and a working contract stays a person in the p
 
 test_that("a blank contract type on someone who is not active is off the payroll", {
   run <- suppressMessages(horizon_run(state_fixture()))
-  expect_equal(projected(run$contract_dt)[personnel_id == "inactive_blank", contract_type], "inactive")
+  # Off the payroll and not a pension, so they have left: not in the projected years
+  expect_false("inactive_blank" %in% projected(run$contract_dt)$personnel_id)
+  expect_equal(run$comparison$wage_bill_start, 2500)
 })
 
 test_that("the caller's tables keep their blank types", {
@@ -132,7 +134,7 @@ test_that("staff with a blank contract type can exit", {
   expect_equal(run$comparison$non_ret_exit_savings, 2500)
   expect_equal(run$comparison$n_headcount_end, 0L)
   expect_equal(run$comparison$wage_bill_end, 0)
-  expect_equal(projected(run$contract_dt)[personnel_id == "blank_type", contract_type], "inactive")
+  expect_false("blank_type" %in% projected(run$contract_dt)$personnel_id)
 })
 
 test_that("staff with a blank contract type get allowances; pensioners and leavers do not", {
@@ -219,9 +221,9 @@ test_that("downsizing takes people off the payroll and the wage bill says so", {
   expect_equal(cmp$wage_bill_end, c(1900, 1900))
   expect_equal(cmp$n_hires, c(0L, 0L))
   expect_equal(cmp$hiring_effect, c(0, 0))
-  year1 <- projected(run$contract_dt)[ref_date == min(ref_date) & personnel_id %in% c("P3", "P4")]
-  expect_true(all(year1$contract_type == "inactive"))
-  expect_true(all(year1$end_date == start))
+  # Let go in year 1: in the baseline snapshot, gone from the projected years
+  expect_true(all(c("P3", "P4") %in% run$contract_dt[ref_date == start, personnel_id]))
+  expect_false(any(c("P3", "P4") %in% projected(run$contract_dt)$personnel_id))
 })
 
 test_that("the wage bill decomposition adds up with downsizing and growth", {

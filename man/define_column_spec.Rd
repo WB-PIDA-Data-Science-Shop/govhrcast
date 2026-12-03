@@ -81,7 +81,9 @@ Default \code{"birth_date"}.}
 \item{hire_date_col}{String or \code{NULL}. Each person's original hire date, in the
 personnel table (for example \code{"first_employment_date"}). When given,
 status-quo hiring rates are estimated from it. With the default \code{NULL}, they
-are estimated from when people first appear in the panel.}
+are estimated from when people first appear in the panel. Either way, a
+new hire's hire date is written here, or in \code{first_employment_date} when
+this is \code{NULL} and your personnel table has that column.}
 
 \item{gender_col}{String or \code{NULL}. Used to give new hires a gender. If your
 data have no such column, new hires have none. Default \code{"gender"}.}

@@ -237,11 +237,32 @@ select_personnel_to_remove <- function(contract_dt,
 }
 
 
-# Gives new hires the state everyone else has: entry age and birth date, tenure 0,
-# gender, hire date and contract type. Personal details go only in columns the
-# personnel table has. Changes both tables in place.
+#' Give New Hires the State Everyone Else Has
+#'
+#' @description
+#' Called by `simulate_hiring()` for each batch of hires, so that from then on
+#' they age, retire and exit like everyone else. Sets entry age and birth date
+#' (from the new-hire profile), tenure 0, gender, hire date, contract type and
+#' contract tenure 0. Each detail goes only in a column the existing tables have.
+#' The hire date goes in `hire_date_col`, or, when that is `NULL`, in the
+#' dictionary's `first_employment_date`; contract tenure goes in the dictionary's
+#' `contract_tenure`. What the model does not know (e.g. education, hours) is
+#' left blank.
+#'
+#' @param new_personnel,new_contracts data.table. The hires' new rows; changed
+#'   in place.
+#' @param group_vals Named list or `NULL`. The hiring group's values, to pick
+#'   the group's rows of the new-hire profile.
+#' @param policy_params List. The hiring policy, holding `new_hire_profile` and
+#'   `new_hire_profile_overall`.
+#' @param as_of_date Date. The hire date.
+#' @param personnel_dt,contract_dt data.table. The existing tables, to see which
+#'   columns they have.
+#' @param column_spec_args Column names, from [define_column_spec()].
+#' @return `NULL`, invisibly.
+#' @keywords internal
 .set_new_hire_state <- function(new_personnel, new_contracts, group_vals, policy_params, as_of_date,
-                                personnel_dt, column_spec_args) {
+                                personnel_dt, contract_dt, column_spec_args) {
   drawn <- .draw_new_hire_profile(nrow(new_personnel), group_vals, policy_params)
   contract_type_col <- column_spec_args$contract_type_col
   gender_col        <- column_spec_args$gender_col
@@ -255,7 +276,8 @@ select_personnel_to_remove <- function(contract_dt,
   set_detail(column_spec_args$age_col, entry_age)
   set_detail(column_spec_args$birth_date_col, as_of_date - round(entry_age * 365.25))
   set_detail(column_spec_args$tenure_col, 0)
-  set_detail(column_spec_args$hire_date_col, as_of_date)
+  set_detail(column_spec_args$hire_date_col %||% "first_employment_date", as_of_date)
+  if ("contract_tenure" %in% names(contract_dt)) data.table::set(new_contracts, j = "contract_tenure", value = 0)
   if (!is.null(gender_col) && gender_col %in% names(drawn)) set_detail(gender_col, drawn[[gender_col]])
 
   if (contract_type_col %in% names(drawn)) {
@@ -390,7 +412,7 @@ update_state_with_adjustment <- function(contract_dt,
                                               seq_len(nrow(new_contracts)), group_cols, "simulate_hiring")
 
         .set_new_hire_state(new_personnel, new_contracts, group_vals, policy_params, as_of_date,
-                            personnel_dt, column_spec_args)
+                            personnel_dt, contract_dt, column_spec_args)
 
         # Append new records to data.tables
         personnel_dt <- data.table::rbindlist(
@@ -461,7 +483,7 @@ update_state_with_adjustment <- function(contract_dt,
                                             seq_len(nrow(new_contracts)), group_cols, "simulate_hiring")
 
       .set_new_hire_state(new_personnel, new_contracts, NULL, policy_params, as_of_date,
-                          personnel_dt, column_spec_args)
+                          personnel_dt, contract_dt, column_spec_args)
 
       # Append to data
       personnel_dt <- data.table::rbindlist(

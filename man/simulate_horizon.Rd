@@ -232,10 +232,12 @@ projected year, dated in \code{ref_date_col} at the end of that year
 (\code{baseline_date} plus 1 year, plus 2 years, ...).  A table without
 \code{ref_date_col} comes back dated \code{baseline_date}.  Rows up to
 \code{baseline_date} are unchanged, so the result can go through the
-same analysis as the input.  Every projected year holds everyone still
-in the simulation: staff, pensioners (old and new) with their pension
-in the salary columns, and people who have left, typed
-\code{"inactive"}.  Only when \code{return_microdata = TRUE}.
+same analysis as the input.  Every projected year holds the staff and
+the pensioners (old and new, with their pension in the salary columns).
+People who have left drop out from the year they leave, as they do in
+govhr data: no projected row is typed \code{"inactive"}, by contract
+type or by status (a new retiree's other jobs drop out too).  The
+summary still counts them.  Only when \code{return_microdata = TRUE}.
 Also person-level data.  In the projected years the pay columns follow govhr's dictionary, so
 the result reads like the history (e.g. in govhrapp):
 \itemize{
@@ -250,8 +252,13 @@ staff and pensioners alike; on a pension row it is the pension;
 not salary columns: blank, since they are not simulated.
 }
 These three keep their dictionary names whatever \code{column_spec_args}
-says; only gross pay can be renamed.  Personnel rows of new hires have
-only the columns your personnel table has.}
+says; only gross pay can be renamed.  So do two more dictionary
+columns, when your data have them: \code{contract_tenure} grows a year
+each year on contracts on the payroll (0 for a hire's contract), and
+\code{first_employment_date} is a hire's hire date (unless
+\code{hire_date_col} names another column).  Personnel rows of new hires
+have only the columns your personnel table has, and what the model does
+not know about hires (e.g. education, hours, occupation) is blank.}
 \item{\code{$allowance_dt}}{Allowances as govhr's allowance module holds
 them: your \code{allowance_dt} history up to \code{baseline_date}, then
 one row per contract, allowance type and projected year, with the
@@ -358,11 +365,15 @@ not renewed.
 median entry age and most common contract type among recent hires in their
 group, and a gender drawn from the group's shares among recent hires, so
 from then on they age, retire and exit like everyone else (see
-\code{\link{estimate_new_hire_profile}}).
+\code{\link{estimate_new_hire_profile}}).  Their hire date goes in
+\code{hire_date_col}, or in \code{first_employment_date} when you name
+no such column, and their contract tenure starts at 0.  What the model
+does not know about them (e.g. education, hours, occupation) is blank.
 \item \strong{Allowances} -- allowance amounts are assigned to every
 active contract.
 \item \strong{Aging} -- everyone ages a year, pensioners and people who
-have left included; staff also gain a year of tenure.
+have left included; staff also gain a year of tenure, and their
+contracts a year of contract tenure.
 \item \strong{Inflation} -- salaries, the pay scale, pensions (on the
 register and on the pension rows) and allowance amounts grow by their
 growth rates.
@@ -402,7 +413,10 @@ microdata until then.
 }
 
 People who retire get the status \code{"pensioner"}; people who exit or are let
-go by downsizing get the status and contract type \code{"inactive"}.
+go by downsizing get the status and contract type \code{"inactive"} (or the
+status \code{"pensioner"} if they still hold a pension).  The simulation
+carries them on, but the returned microdata leave them out, as your history
+does (see Value).
 Modelled allowances are reported separately as
 \code{allowance_cost_start}/\code{allowance_cost_end}, and
 \code{total_wage_bill_start}/\code{total_wage_bill_end} is salaries plus

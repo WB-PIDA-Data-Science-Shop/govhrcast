@@ -164,7 +164,10 @@ pension in the first salary column), other jobs end; accumulate
 \item \strong{Movements} -- apply promotions and transfers.
 \item \strong{Hiring} -- fill vacancies.
 \item \strong{Aging} -- everyone's \code{age_col} goes up, pensioners and people who
-have left included; only staff gain \code{tenure_col}.
+have left included; only staff gain \code{tenure_col}, and only contracts
+on the payroll gain \code{contract_tenure} (when the data have it).
+Before this, someone who left their job but still holds a pension gets
+the status \code{"pensioner"}.
 \item \strong{COLA} -- grow the salary table, contract salaries, a pay table passed
 to the hiring policy (by \code{salary_growth_rate}) and the allowance
 amounts (by \code{allowance_growth_rate}).

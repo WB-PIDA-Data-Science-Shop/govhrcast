@@ -20,7 +20,10 @@
 #' 4. **Movements** -- apply promotions and transfers.
 #' 5. **Hiring** -- fill vacancies.
 #' 6. **Aging** -- everyone's \code{age_col} goes up, pensioners and people who
-#'    have left included; only staff gain \code{tenure_col}.
+#'    have left included; only staff gain \code{tenure_col}, and only contracts
+#'    on the payroll gain \code{contract_tenure} (when the data have it).
+#'    Before this, someone who left their job but still holds a pension gets
+#'    the status \code{"pensioner"}.
 #' 7. **COLA** -- grow the salary table, contract salaries, a pay table passed
 #'    to the hiring policy (by \code{salary_growth_rate}) and the allowance
 #'    amounts (by \code{allowance_growth_rate}).
@@ -435,6 +438,12 @@ simulate_scenario <- function(contract_dt,
     downsizing_savings <- hire_result$summary$downsizing_savings
   }
 
+  # Someone who left their job (an exit or downsizing) but still holds a pension
+  # is a pensioner, as at the start (prepare_horizon_inputs()), not a leaver
+  pension_holders <- contract_dt[get(contract_type_col) %in% "pensioner"][[personnel_id_col]]
+  personnel_dt[get(status_col) %in% "inactive" & get(personnel_id_col) %in% pension_holders,
+               (status_col) := "pensioner"]
+
   # ------------------------------------------------------------------
   # STEP 5: AGING
   # ------------------------------------------------------------------
@@ -447,6 +456,10 @@ simulate_scenario <- function(contract_dt,
   if (!is.null(tenure_col) && tenure_col %in% names(personnel_dt)) {
     personnel_dt[get(status_col) %in% c("active", NA),
                  (tenure_col) := get(tenure_col) + period_fraction]
+  }
+  # Contract tenure (the dictionary's contract_tenure) grows on payroll contracts
+  if ("contract_tenure" %in% names(contract_dt)) {
+    contract_dt[.on_payroll(get(contract_type_col)), contract_tenure := contract_tenure + period_fraction]
   }
 
   # ------------------------------------------------------------------
@@ -688,11 +701,15 @@ simulate_scenario <- function(contract_dt,
 #'     median entry age and most common contract type among recent hires in their
 #'     group, and a gender drawn from the group's shares among recent hires, so
 #'     from then on they age, retire and exit like everyone else (see
-#'     \code{\link{estimate_new_hire_profile}}).
+#'     \code{\link{estimate_new_hire_profile}}).  Their hire date goes in
+#'     \code{hire_date_col}, or in \code{first_employment_date} when you name
+#'     no such column, and their contract tenure starts at 0.  What the model
+#'     does not know about them (e.g. education, hours, occupation) is blank.
 #'   \item \strong{Allowances} -- allowance amounts are assigned to every
 #'     active contract.
 #'   \item \strong{Aging} -- everyone ages a year, pensioners and people who
-#'     have left included; staff also gain a year of tenure.
+#'     have left included; staff also gain a year of tenure, and their
+#'     contracts a year of contract tenure.
 #'   \item \strong{Inflation} -- salaries, the pay scale, pensions (on the
 #'     register and on the pension rows) and allowance amounts grow by their
 #'     growth rates.
@@ -730,7 +747,10 @@ simulate_scenario <- function(contract_dt,
 #' }
 #'
 #' People who retire get the status \code{"pensioner"}; people who exit or are let
-#' go by downsizing get the status and contract type \code{"inactive"}.
+#' go by downsizing get the status and contract type \code{"inactive"} (or the
+#' status \code{"pensioner"} if they still hold a pension).  The simulation
+#' carries them on, but the returned microdata leave them out, as your history
+#' does (see Value).
 #' Modelled allowances are reported separately as
 #' \code{allowance_cost_start}/\code{allowance_cost_end}, and
 #' \code{total_wage_bill_start}/\code{total_wage_bill_end} is salaries plus
@@ -935,10 +955,12 @@ simulate_scenario <- function(contract_dt,
 #'       (\code{baseline_date} plus 1 year, plus 2 years, ...).  A table without
 #'       \code{ref_date_col} comes back dated \code{baseline_date}.  Rows up to
 #'       \code{baseline_date} are unchanged, so the result can go through the
-#'       same analysis as the input.  Every projected year holds everyone still
-#'       in the simulation: staff, pensioners (old and new) with their pension
-#'       in the salary columns, and people who have left, typed
-#'       \code{"inactive"}.  Only when \code{return_microdata = TRUE}.
+#'       same analysis as the input.  Every projected year holds the staff and
+#'       the pensioners (old and new, with their pension in the salary columns).
+#'       People who have left drop out from the year they leave, as they do in
+#'       govhr data: no projected row is typed \code{"inactive"}, by contract
+#'       type or by status (a new retiree's other jobs drop out too).  The
+#'       summary still counts them.  Only when \code{return_microdata = TRUE}.
 #'       Also person-level data.  In the projected years the pay columns follow govhr's dictionary, so
 #'       the result reads like the history (e.g. in govhrapp):
 #'       \itemize{
@@ -953,8 +975,13 @@ simulate_scenario <- function(contract_dt,
 #'           not salary columns: blank, since they are not simulated.
 #'       }
 #'       These three keep their dictionary names whatever \code{column_spec_args}
-#'       says; only gross pay can be renamed.  Personnel rows of new hires have
-#'       only the columns your personnel table has.}
+#'       says; only gross pay can be renamed.  So do two more dictionary
+#'       columns, when your data have them: \code{contract_tenure} grows a year
+#'       each year on contracts on the payroll (0 for a hire's contract), and
+#'       \code{first_employment_date} is a hire's hire date (unless
+#'       \code{hire_date_col} names another column).  Personnel rows of new hires
+#'       have only the columns your personnel table has, and what the model does
+#'       not know about hires (e.g. education, hours, occupation) is blank.}
 #'     \item{\code{$allowance_dt}}{Allowances as govhr's allowance module holds
 #'       them: your \code{allowance_dt} history up to \code{baseline_date}, then
 #'       one row per contract, allowance type and projected year, with the
@@ -1184,7 +1211,9 @@ simulate_horizon <- function(contract_dt,
     # Accumulate period snapshots for panel output: the state at the end of year t
     if (return_microdata) {
       ref_date_col <- inputs$column_spec_args$ref_date_col
-      ct_snap <- data.table::copy(base_contract_dt)
+      # People who have left drop out, as they do in the history; the
+      # simulation itself still carries them
+      ct_snap <- base_contract_dt[!base_contract_dt[[inputs$column_spec_args$contract_type_col]] %in% "inactive"]
       ct_snap[, (ref_date_col) := year_end_date]
       # Gross and the other dictionary pay columns, as govhr data hold them
       year_allowances <- if (!is.null(allowance_ledger)) allowance_ledger[period_date == cur_date]
@@ -1203,7 +1232,7 @@ simulate_horizon <- function(contract_dt,
           "amount", "allowance_lcu")[, (ref_date_col) := year_end_date]
       }
 
-      pt_snap <- data.table::copy(base_personnel_dt)
+      pt_snap <- base_personnel_dt[!base_personnel_dt[[inputs$column_spec_args$status_col]] %in% "inactive"]
       pt_snap[, (ref_date_col) := year_end_date]
       personnel_panel_list[[t]] <- pt_snap
     }
