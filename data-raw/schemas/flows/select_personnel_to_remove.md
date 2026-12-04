@@ -25,3 +25,5 @@ flowchart TB
   class N3,N5 vec
 ```
 
+Steps with their own flow: 
+- [`get_primary_contract()`](get_primary_contract.md)

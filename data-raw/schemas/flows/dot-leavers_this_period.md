@@ -23,3 +23,5 @@ flowchart TB
   class N2,N3 tbl
 ```
 
+Steps with their own flow: 
+- [`get_primary_contract()`](get_primary_contract.md)

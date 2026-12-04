@@ -373,7 +373,17 @@ compute_fixed_rate_exits <- function(
   .exit_ids_table(selected_ids, personnel_id_col)
 }
 
-# One column of selected IDs, under the caller's name for the ID column.
+#' Put the Selected Leavers' IDs in a Table
+#'
+#' @description
+#' Returns the people selected to exit as a one-column table, under the
+#' caller's name for the person ID column, the shape
+#' [compute_status_quo_exits()] and [compute_fixed_rate_exits()] return.
+#'
+#' @param ids Character. The selected person IDs.
+#' @param personnel_id_col Character. Name of the person ID column.
+#' @return data.table with one column, named `personnel_id_col`.
+#' @keywords internal
 .exit_ids_table <- function(ids, personnel_id_col) {
   data.table::setnames(data.table::data.table(ids), personnel_id_col)
 }

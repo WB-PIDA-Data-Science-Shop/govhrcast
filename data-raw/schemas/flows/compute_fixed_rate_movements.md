@@ -8,17 +8,20 @@ flowchart TB
     N1(["<b>as_of_date</b> · vector"])
     N3["<b>contract_dt</b> · table<br/>unit = one row per contract<br/>main columns = contract_id, personnel_id, est_id<br/>#160;#160;#160;#160;#160;#160;#160;#160;contract_type, gross_salary_lcu, base_salary_lcu<br/>#160;#160;#160;#160;#160;#160;#160;#160;start_date, end_date, paygrade"]
     N4("<b>policy_params</b> · list")
+    N9["<b>salary_scale_dt</b> · table<br/>unit = one row per pay group<br/>main columns = the group columns, e.g. est_id, gross_salary_lcu"]
   end
   N2["<b>.covered_by_policy()</b>"]
   N5["<b>get_active_contracts()</b>"]
   N6["change <b>person_groups</b> in place"]
   N7["update <b>stock_dt</b>"]
-  N8["update <b>demand_dt</b>"]
-  N9["update <b>demand_dt</b>"]
-  N10["update <b>demand_dt</b>"]
-  N11["change <b>demand_dt</b> in place"]
-  N12["<b>stochastic_round()</b>"]
+  N8["<b>.make_salary_scales()</b>"]
+  N10["<b>.find_priced_groups()</b>"]
+  N11["update <b>demand_dt</b>"]
+  N12["update <b>demand_dt</b>"]
   N13["update <b>demand_dt</b>"]
+  N14["change <b>demand_dt</b> in place"]
+  N15["<b>stochastic_round()</b>"]
+  N16["update <b>demand_dt</b>"]
   N3 --> N2
   N1 -->|"as_of_date"| N2
   N4 --> N2
@@ -27,22 +30,27 @@ flowchart TB
   N5 --> N2
   N2 -->|"person_groups"| N6
   N6 --> N7
-  N7 --> N8
-  N7 --> N9
-  N8 --> N9
-  N9 --> N10
-  N10 --> N11
-  N11 --> N13
+  N9 --> N8
+  N8 -->|"candidates, salary_scales"| N10
+  N7 --> N11
+  N8 -->|"valid_dest"| N11
+  N7 --> N12
+  N11 --> N12
+  N12 --> N13
+  N13 --> N14
+  N14 --> N16
   classDef fn fill:#c9eef4,stroke:#2b7a87,color:#10232a
   classDef tbl fill:#dfe8f7,stroke:#4a6a9e,color:#141c2b
   classDef lst fill:#e3f1df,stroke:#4f8a45,color:#16240f
   classDef vec fill:#f3ecd6,stroke:#9a7b25,color:#2a2108
   classDef inl fill:#ffffff,stroke:#6b7280,stroke-dasharray:5 4,color:#1f2937
   classDef res fill:#f6d3c8,stroke:#b4573a,color:#2b130b
-  class N2,N5,N12 fn
-  class N3 tbl
+  class N2,N5,N8,N10,N15 fn
+  class N3,N9 tbl
   class N4 lst
   class N1 vec
-  class N6,N7,N8,N9,N10,N11,N13 inl
+  class N6,N7,N11,N12,N13,N14,N16 inl
 ```
 
+Steps with their own flow: 
+- [`.find_priced_groups()`](dot-find_priced_groups.md)

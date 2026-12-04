@@ -11,8 +11,17 @@
 NULL
 
 
-# Contract types that can exit: the policy's, or the dictionary's working types,
-# plus a blank, which is missing data and no reason never to leave.
+#' List the Contract Types That Can Exit
+#'
+#' @description
+#' The policy's `active_types`, or govhr's working types when it sets none,
+#' plus a blank: a blank contract type is missing data, not a reason never to
+#' leave.
+#'
+#' @param defaults List. The exit policy's `defaults`; only `active_types` is
+#'   read.
+#' @return Character vector of contract types, ending in `NA`.
+#' @keywords internal
 .exit_types <- function(defaults = list()) {
   c(defaults$active_types %||% c("permanent", "fixed-term", "short-term"), NA_character_)
 }

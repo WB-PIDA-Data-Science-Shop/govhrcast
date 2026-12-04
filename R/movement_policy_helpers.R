@@ -36,7 +36,19 @@
 NULL
 
 
-# Shared checks for the arguments every movement constructor takes.
+#' Check the Arguments Every Movement Constructor Takes
+#'
+#' @description
+#' Shared by the `design_movement_policy_*()` constructors, so a mistake stops
+#' when the policy is built.
+#'
+#' @param fn Character. The calling function's name, for error messages.
+#' @param group_cols Character. The columns that define a group; non-empty.
+#' @param movement_type Character. `"promotion"` or `"transfer"`.
+#' @param movement_strategy Character. `"tenure"`, `"wage_based"`,
+#'   `"reverse_tenure"` or `"random"`.
+#' @param salary_update_rule Character. `"scale"` or `"keep"`.
+#' @return `invisible(TRUE)`; stops on invalid input.
 #' @keywords internal
 .validate_movement_common <- function(fn, group_cols, movement_type,
                                       movement_strategy, salary_update_rule) {
@@ -53,6 +65,15 @@ NULL
 }
 
 
+#' Name the From and To Columns of a Movement Rate Table
+#'
+#' @description
+#' A movement rate table holds each group column twice: where people move from
+#' and where they move to.
+#'
+#' @param group_cols Character. The movement policy's group columns.
+#' @return List with `from` (`"from_<col>"`) and `to` (`"to_<col>"`), each a
+#'   character vector in the order of `group_cols`.
 #' @keywords internal
 .movement_split_cols <- function(group_cols) {
   list(from = paste0("from_", group_cols), to = paste0("to_", group_cols))

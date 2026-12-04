@@ -201,8 +201,32 @@ design_allowance_policy_adjustment <- function(policy_table,
 }
 
 
-# Validates an allowance amount table plus the multiplier arguments and
-# assembles the policy list resolve_allowance_amounts() consumes.
+#' Assemble an Allowance Policy
+#'
+#' @description
+#' Shared by the `design_allowance_policy_*()` constructors: checks an amount
+#' table and the multiplier arguments, then returns the policy list
+#' [resolve_allowance_amounts()] reads. `allowance_type` is always added to the
+#' group columns, because amounts are per allowance type.
+#'
+#' @param fn Character. The calling function's name, for error messages.
+#' @param policy_table data.table. Amounts: the group columns,
+#'   `allowance_type` and a non-negative `amount`, one row per group and type.
+#' @param group_cols Character or `NULL`. Contract columns the amounts vary by,
+#'   besides `allowance_type`.
+#' @param total_multiplier A single non-negative number scaling every
+#'   contract's total, or a data.table with `multiplier_group_cols` and a
+#'   `total_allowance_multiplier` column to scale only some groups.
+#' @param multiplier_group_cols Character or `NULL`. The columns of a
+#'   `total_multiplier` table; must not include `allowance_type`. Only with a
+#'   table.
+#' @param unmatched_amount Number, 0 or more. The amount for a group and type
+#'   the table does not list.
+#'
+#' @return A list with `group_cols`, `policy_table` (a copy), `defaults`
+#'   (`amount = unmatched_amount`), `multiplier_group_cols`,
+#'   `multiplier_policy_table` and `multiplier_default`. Stops on invalid
+#'   input.
 #' @keywords internal
 .build_allowance_policy <- function(fn, policy_table, group_cols, total_multiplier,
                                     multiplier_group_cols, unmatched_amount) {

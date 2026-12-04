@@ -18,6 +18,7 @@ flowchart TB
     N12(["<b>pension_cola_rate</b> · vector"])
     N13(["<b>allowance_growth_rate</b> · vector"])
     N14(["<b>baseline_date</b> · vector"])
+    N29["<b>allowance_dt</b> · table<br/>unit = one row per contract, allowance type and year<br/>main columns = contract_id, personnel_id, allowance_type<br/>#160;#160;#160;#160;#160;#160;#160;#160;amount, period_date"]
   end
   subgraph G2["0. Validate and set up"]
     N1["<b>prepare_horizon_inputs()</b>"]
@@ -29,21 +30,22 @@ flowchart TB
   end
   subgraph G5["PERIOD LOOP · for each t from 1 to inputs$n_periods · if return_microdata"]
     N18["change <b>ct_snap</b> in place"]
-    N19["change <b>pt_snap</b> in place"]
+    N19["<b>.set_dictionary_pay()</b>"]
+    N20["change <b>pt_snap</b> in place"]
   end
-  subgraph G6["Assemble output"]
-    N20["update <b>summary_dt</b>"]
-    N22["change <b>summary_dt</b> in place"]
-    N24["change <b>summary_dt</b> in place"]
-    N25("<b>policy_args</b> · list<br/>├─ <b>retirement_policy</b>: list<br/>├─ <b>exit_policy</b>: list<br/>├─ <b>movement_policy</b>: list<br/>├─ <b>hiring_policy</b>: list<br/>├─ <b>allowance_policy</b>: list<br/>├─ <b>salary_growth_rate</b><br/>├─ <b>pension_cola_rate</b><br/>├─ <b>allowance_growth_rate</b><br/>├─ <b>n_periods</b><br/>└─ <b>baseline_date</b>")
-    N26["<b>new_horizon()</b>"]
-    N27("<b>out</b> · list<br/>├─ <b>allowance_dt</b>: table, one row per contract, allowance type and year<br/>├─ <b>comparison</b>: table, one row per year<br/>├─ <b>contract_dt</b>: table, one row per contract<br/>├─ <b>metadata</b><br/>├─ <b>pensioner_register</b>: table, one row per retiree per year retired<br/>├─ <b>personnel_dt</b>: table, one row per person<br/>└─ <b>summary_dt</b>: table, one row per year")
-  end
-  subgraph G7["Assemble output · for each ec in effect_cols"]
-    N21["change <b>summary_dt</b> in place"]
-  end
-  subgraph G8["Assemble output · if scenario_name is given"]
+  subgraph G7["Assemble output"]
+    N21["update <b>summary_dt</b>"]
     N23["change <b>summary_dt</b> in place"]
+    N25["change <b>summary_dt</b> in place"]
+    N26("<b>policy_args</b> · list<br/>├─ <b>retirement_policy</b>: list<br/>├─ <b>exit_policy</b>: list<br/>├─ <b>movement_policy</b>: list<br/>├─ <b>hiring_policy</b>: list<br/>├─ <b>allowance_policy</b>: list<br/>├─ <b>salary_growth_rate</b><br/>├─ <b>pension_cola_rate</b><br/>├─ <b>allowance_growth_rate</b><br/>├─ <b>n_periods</b><br/>└─ <b>baseline_date</b>")
+    N27["<b>new_horizon()</b>"]
+    N28("<b>out</b> · list<br/>├─ <b>allowance_dt</b>: table, one row per contract, allowance type and year<br/>├─ <b>comparison</b>: table, one row per year<br/>├─ <b>contract_dt</b>: table, one row per contract<br/>├─ <b>metadata</b><br/>├─ <b>pensioner_register</b>: table, one row per retiree per year retired<br/>├─ <b>personnel_dt</b>: table, one row per person<br/>└─ <b>summary_dt</b>: table, one row per year")
+  end
+  subgraph G8["Assemble output · for each ec in effect_cols"]
+    N22["change <b>summary_dt</b> in place"]
+  end
+  subgraph G9["Assemble output · if scenario_name is given"]
+    N24["change <b>summary_dt</b> in place"]
   end
   N2 --> N1
   N3 --> N1
@@ -66,38 +68,43 @@ flowchart TB
   N10 --> N16
   N16 --> N17
   N17 -->|"ct_snap"| N18
-  N17 -->|"pt_snap"| N19
-  N17 -->|"period_rows"| N20
-  N20 --> N21
+  N18 --> N19
+  N17 -->|"year_allowances"| N19
+  N15 -->|"$column_spec_args"| N19
+  N17 -->|"pt_snap"| N20
+  N17 -->|"period_rows"| N21
   N21 --> N22
   N22 --> N23
   N23 --> N24
-  N11 -->|"salary_growth_rate"| N25
-  N12 -->|"pension_cola_rate"| N25
-  N13 -->|"allowance_growth_rate"| N25
-  N24 --> N26
-  N25 --> N26
+  N24 --> N25
+  N11 -->|"salary_growth_rate"| N26
+  N12 -->|"pension_cola_rate"| N26
+  N13 -->|"allowance_growth_rate"| N26
+  N25 --> N27
   N26 --> N27
-  N17 -->|"pensioner_register, allowance_dt"| N27
-  N15 -->|"contract_dt, personnel_dt"| N27
-  N2 -->|"contract_dt"| N27
-  N18 -->|"contract_dt"| N27
-  N3 -->|"personnel_dt"| N27
-  N19 -->|"personnel_dt"| N27
+  N27 --> N28
+  N17 -->|"pensioner_register, allowance_dt"| N28
+  N15 -->|"contract_dt, personnel_dt"| N28
+  N2 -->|"contract_dt"| N28
+  N18 -->|"contract_dt"| N28
+  N3 -->|"personnel_dt"| N28
+  N20 -->|"personnel_dt"| N28
+  N29 -->|"allowance_dt"| N28
   classDef fn fill:#c9eef4,stroke:#2b7a87,color:#10232a
   classDef tbl fill:#dfe8f7,stroke:#4a6a9e,color:#141c2b
   classDef lst fill:#e3f1df,stroke:#4f8a45,color:#16240f
   classDef vec fill:#f3ecd6,stroke:#9a7b25,color:#2a2108
   classDef inl fill:#ffffff,stroke:#6b7280,stroke-dasharray:5 4,color:#1f2937
   classDef res fill:#f6d3c8,stroke:#b4573a,color:#2b130b
-  class N1,N16,N26 fn
-  class N2,N3,N4 tbl
-  class N6,N7,N8,N9,N10,N15,N17,N25 lst
+  class N1,N16,N19,N27 fn
+  class N2,N3,N4,N29 tbl
+  class N6,N7,N8,N9,N10,N15,N17,N26 lst
   class N5,N11,N12,N13,N14 vec
-  class N18,N19,N20,N21,N22,N23,N24 inl
-  class N27 res
+  class N18,N20,N21,N22,N23,N24,N25 inl
+  class N28 res
 ```
 
 Steps with their own flow: 
 - [`prepare_horizon_inputs()`](prepare_horizon_inputs.md)
 - [`simulate_scenario()`](simulate_scenario.md)
+- [`.set_dictionary_pay()`](dot-set_dictionary_pay.md)

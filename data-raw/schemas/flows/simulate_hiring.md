@@ -113,3 +113,4 @@ Steps with their own flow:
 - [`estimate_hiring_demand()`](estimate_hiring_demand.md)
 - [`compute_current_stock()`](compute_current_stock.md)
 - [`update_state_with_adjustment()`](update_state_with_adjustment.md)
+- [`compute_hiring_summary()`](compute_hiring_summary.md)

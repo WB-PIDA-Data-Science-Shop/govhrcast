@@ -25,3 +25,5 @@ flowchart TB
   class N2 inl
 ```
 
+Steps with their own flow: 
+- [`get_primary_contract()`](get_primary_contract.md)

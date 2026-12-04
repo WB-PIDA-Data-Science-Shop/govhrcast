@@ -19,8 +19,9 @@ flowchart TB
   end
   N8["<b>get_active_contracts()</b>"]
   N9["<b>get_primary_contract()</b>"]
-  N10["change <b>primary_contracts</b> in place"]
-  N11["update <b>retirees_dt</b>"]
+  N10["change <b>parts</b> in place"]
+  N11["change <b>primary_contracts</b> in place"]
+  N12["update <b>retirees_dt</b>"]
   N2 --> N1
   N3 --> N1
   N1 --> N4
@@ -30,8 +31,9 @@ flowchart TB
   N6 --> N8
   N3 --> N8
   N8 -->|"retiree_contracts"| N9
-  N9 -->|"primary_contracts"| N10
-  N10 --> N11
+  N8 -->|"parts"| N10
+  N9 -->|"primary_contracts"| N11
+  N11 --> N12
   classDef fn fill:#c9eef4,stroke:#2b7a87,color:#10232a
   classDef tbl fill:#dfe8f7,stroke:#4a6a9e,color:#141c2b
   classDef lst fill:#e3f1df,stroke:#4f8a45,color:#16240f
@@ -41,8 +43,9 @@ flowchart TB
   class N1,N5,N8,N9 fn
   class N2,N4,N6,N7 tbl
   class N3 vec
-  class N10,N11 inl
+  class N10,N11,N12 inl
 ```
 
 Steps with their own flow: 
 - [`compute_age()`](compute_age.md)
+- [`get_primary_contract()`](get_primary_contract.md)

@@ -38,6 +38,17 @@
 NULL
 
 
+#' Check a Hiring Policy's Pay Table at Construction
+#'
+#' @description
+#' A light check run by the `design_hiring_policy_*()` constructors: the pay
+#' table must be a data.table, a data.frame, [design_salary_scale()]'s list, or
+#' `NULL`. Its columns are checked in full when the run starts, once the salary
+#' columns are known.
+#'
+#' @param fn Character. The calling function's name, for error messages.
+#' @param salary_scale The `salary_scale` argument, or `NULL`.
+#' @return `invisible(TRUE)`; stops if `salary_scale` is not a list-like table.
 #' @keywords internal
 .validate_hiring_salary_scale <- function(fn, salary_scale) {
   if (is.null(salary_scale)) return(invisible(TRUE))

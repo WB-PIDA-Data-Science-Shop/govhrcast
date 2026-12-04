@@ -1201,7 +1201,7 @@ define_column_spec <- function(personnel_id_col  = "personnel_id",
 #'   [define_column_spec()]'s arguments, if a name is not one non-empty string
 #'   (`NULL` is allowed for `.COLUMN_SPEC_OPTIONAL`; `salary_cols` takes one or
 #'   more, none listed twice), or if two arguments name the same column.
-#' @noRd
+#' @keywords internal
 .check_column_spec <- function(spec) {
   if (!identical(names(spec), names(formals(define_column_spec)))) {
     stop("column_spec_args must come from define_column_spec(), e.g. ",
@@ -1309,7 +1309,7 @@ define_output_control <- function(scenario_name    = NULL,
 #' @return `invisible(TRUE)`; stops if it does not have exactly
 #'   [define_output_control()]'s arguments, if `scenario_name` is not one string or
 #'   `NULL`, or if a switch is not a single `TRUE` or `FALSE`.
-#' @noRd
+#' @keywords internal
 .check_output_control <- function(output_control) {
   if (!identical(names(output_control), names(formals(define_output_control)))) {
     stop("output_control_args must come from define_output_control(), e.g. ",
@@ -1342,7 +1342,7 @@ define_output_control <- function(scenario_name    = NULL,
 #'   it must contain. The default is what \code{simulate_horizon()} needs.
 #' @return \code{invisible(TRUE)}; stops naming the argument and table of the
 #'   first missing column.
-#' @noRd
+#' @keywords internal
 .check_spec_columns <- function(contract_dt, personnel_dt, spec,
                                 required = list(
                                   contract_dt  = c("personnel_id_col", "contract_id_col",
@@ -1376,7 +1376,7 @@ define_output_control <- function(scenario_name    = NULL,
 #' @param salary_col Character.  The pay column.
 #' @param table_name Character.  The table's name, for the error message.
 #' @return \code{invisible(TRUE)}; stops if the column is missing or not numeric.
-#' @noRd
+#' @keywords internal
 .check_pay_column <- function(pay_table, salary_col, table_name) {
   if (!salary_col %in% names(pay_table)) {
     stop(table_name, " must have a column named '", salary_col,

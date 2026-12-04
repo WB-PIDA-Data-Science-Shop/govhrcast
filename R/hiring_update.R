@@ -224,8 +224,21 @@ select_personnel_to_remove <- function(contract_dt,
 }
 
 
-# Draws the profile of n new hires in a group, from the group's rows in the policy's
-# profile, or the overall profile if the group has none. NULL if there is neither.
+#' Draw the Profile of a Group's New Hires
+#'
+#' @description
+#' Draws one row of the new-hire profile for each of `n` hires, with each row's
+#' `share` as its probability (e.g. the group's gender shares among recent
+#' hires). Uses the group's rows of the policy's `new_hire_profile`, or
+#' `new_hire_profile_overall` when the group has none.
+#'
+#' @param n Integer. Number of hires.
+#' @param group_vals Named list or `NULL`. The hiring group's values.
+#' @param policy_params List. The hiring policy, holding `new_hire_profile` and
+#'   `new_hire_profile_overall` (see [estimate_new_hire_profile()]).
+#' @return data.table with `n` rows of profile columns (e.g. `entry_age`, the
+#'   contract type, gender), or `NULL` when there is no profile.
+#' @keywords internal
 .draw_new_hire_profile <- function(n, group_vals, policy_params) {
   profile <- policy_params$new_hire_profile
   if (!is.null(profile) && length(group_vals) > 0L) {
@@ -288,10 +301,22 @@ select_personnel_to_remove <- function(contract_dt,
 }
 
 
-# Lets people go: their contracts on the payroll become "inactive" and end today,
-# and their status becomes "inactive". A pension row they hold is left alone.
-# Changes both tables in place, and returns the contracts as they were before,
-# so the caller can report what was saved.
+#' Let People Go in Downsizing
+#'
+#' @description
+#' Their contracts on the payroll become `"inactive"` and end on `as_of_date`,
+#' and their status becomes `"inactive"`. A pension row they hold is left
+#' alone. Changes both tables in place.
+#'
+#' @param contract_dt,personnel_dt data.table. The working tables; changed in
+#'   place.
+#' @param ids Character. The person IDs to let go.
+#' @param as_of_date Date. The date their contracts end.
+#' @param column_spec_args Column names, from [define_column_spec()]; reads
+#'   `personnel_id_col`, `contract_type_col`, `end_date_col` and `status_col`.
+#' @return data.table: the payroll contracts let go, as they were before, so the
+#'   caller can report the pay saved.
+#' @keywords internal
 .let_people_go <- function(contract_dt, personnel_dt, ids, as_of_date, column_spec_args) {
   personnel_id_col  <- column_spec_args$personnel_id_col
   contract_type_col <- column_spec_args$contract_type_col

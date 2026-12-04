@@ -276,7 +276,18 @@ identify_movers <- function(contract_dt,
   return(movers_dt)
 }
 
-# One row per mover, under the caller's name for the ID column.
+#' Put the Selected Movers in a Table
+#'
+#' @description
+#' One row per mover, with where they move from and to, under the caller's
+#' name for the person ID column: the shape [identify_movers()] returns.
+#'
+#' @param ids Character. The movers' person IDs.
+#' @param from_group,to_group Character. Each mover's origin and destination
+#'   group keys, the same length as `ids`.
+#' @param personnel_id_col Character. Name of the person ID column.
+#' @return data.table with the person ID column, `from_group` and `to_group`.
+#' @keywords internal
 .movers_table <- function(ids, from_group, to_group, personnel_id_col) {
   movers <- data.table::data.table(.id = ids, from_group = from_group, to_group = to_group)
   data.table::setnames(movers, ".id", personnel_id_col)

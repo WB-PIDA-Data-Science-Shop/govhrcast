@@ -13,27 +13,27 @@ flowchart TB
   subgraph G6["0. Validate #38; copy"]
     N3["<b>.exit_types()</b>"]
   end
-  subgraph G7["2. Identify exits"]
+  subgraph G8["2. Identify exits"]
     N4["update <b>exits_dt</b>"]
     N9["<b>compute_non_retirement_exit_effect()</b>"]
   end
-  subgraph G8["2. Identify exits · if policy_params$policy_table is given"]
+  subgraph G9["2. Identify exits · if policy_params$policy_table is given"]
     N6["<b>compute_status_quo_exits()</b>"]
   end
-  subgraph G9["2. Identify exits · otherwise (not: policy_params$policy_table is given)"]
+  subgraph G10["2. Identify exits · otherwise (not: policy_params$policy_table is given)"]
     N7["<b>compute_fixed_rate_exits()</b>"]
   end
-  subgraph G10["2. Identify exits · if exits_dt is given and nrow(exits_dt) #gt; 0L"]
+  subgraph G11["2. Identify exits · if exits_dt is given and nrow(exits_dt) #gt; 0L"]
     N8["update <b>exits_dt</b>"]
   end
-  subgraph G11["3. Update state · if exits_dt is given and nrow(exits_dt) #gt; 0L"]
+  subgraph G12["3. Update state · if exits_dt is given and nrow(exits_dt) #gt; 0L"]
     N10["<b>update_contracts_for_exits()</b>"]
     N11["<b>update_personnel_for_exits()</b>"]
   end
-  subgraph G12["4. Summary"]
+  subgraph G13["4. Summary"]
     N13["<b>summary_tbl</b> · table<br/>unit = one row<br/>main columns = n_exits, exit_savings"]
   end
-  subgraph G13["Hands back"]
+  subgraph G14["Hands back"]
     N14("<b>result</b> · list<br/>├─ <b>summary</b>: table, one row: this step's counts and costs<br/>├─ <b>contract_dt</b>: table, one row per contract<br/>├─ <b>personnel_dt</b>: table, one row per person<br/>└─ <b>exits_dt</b>: table, one row per person leaving")
   end
   N2 -->|"$defaults"| N3
@@ -75,3 +75,4 @@ flowchart TB
 Steps with their own flow: 
 - [`compute_status_quo_exits()`](compute_status_quo_exits.md)
 - [`compute_fixed_rate_exits()`](compute_fixed_rate_exits.md)
+- [`compute_non_retirement_exit_effect()`](compute_non_retirement_exit_effect.md)

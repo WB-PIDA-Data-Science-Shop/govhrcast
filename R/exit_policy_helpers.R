@@ -49,7 +49,18 @@
 NULL
 
 
-# Shared checks for the arguments every exit constructor takes.
+#' Check the Arguments Every Exit Constructor Takes
+#'
+#' @description
+#' Shared by the `design_exit_policy_*()` constructors, so a mistake stops when
+#' the policy is built.
+#'
+#' @param fn Character. The calling function's name, for error messages.
+#' @param exit_strategy Character. `"random"` on its own, or the names of one or
+#'   more numeric columns to add up and rank by (lowest leave first).
+#' @param active_types Character. The contract types that can exit; non-empty,
+#'   no `NA`.
+#' @return `invisible(TRUE)`; stops on invalid input.
 #' @keywords internal
 .validate_exit_common <- function(fn, exit_strategy, active_types) {
   if (!is.character(exit_strategy) || length(exit_strategy) == 0L || anyNA(exit_strategy) ||
@@ -65,9 +76,17 @@ NULL
 }
 
 
-# A rate table has one row per group: exactly one row overall when there are no
-# groups, otherwise every group column present and no group listed twice.
-# Shared by the exit and hiring adjustment helpers.
+#' Check a Rate Table Has One Row per Group
+#'
+#' @description
+#' Shared by the exit and hiring adjustment constructors. With no groups, the
+#' table must be one row (an overall rate); with groups, it must hold every
+#' group column and list no group twice.
+#'
+#' @param fn Character. The calling function's name, for error messages.
+#' @param policy_table data.table. The rate table.
+#' @param group_cols Character or `NULL`. The columns that tell the rows apart.
+#' @return `invisible(TRUE)`; stops on invalid input.
 #' @keywords internal
 .validate_policy_groups <- function(fn, policy_table, group_cols) {
   if (is.null(group_cols)) {
@@ -95,6 +114,15 @@ NULL
 }
 
 
+#' Check a Share Is One Number Between 0 and 1
+#'
+#' @description
+#' Used by the exit constructors for rates given as a share (e.g. `exit_rate`).
+#'
+#' @param fn Character. The calling function's name, for error messages.
+#' @param x The value to check.
+#' @param name Character. The argument's name, for the error message.
+#' @return `invisible(TRUE)`; stops unless `x` is a single number from 0 to 1.
 #' @keywords internal
 .validate_share <- function(fn, x, name) {
   if (!is.numeric(x) || length(x) != 1L || is.na(x) || x < 0 || x > 1) {

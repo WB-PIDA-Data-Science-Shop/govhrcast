@@ -446,9 +446,25 @@ estimate_historical_hiring_rates <- function(panel_contract_dt,
 }
 
 
-# The hires in a panel, one row per hire, dated to the first snapshot that shows
-# them after they were hired. From the hire date column if the spec names one, or
-# else from when people first appear in the panel.
+#' Find the Hires in a Panel
+#'
+#' @description
+#' One row per hire, dated to the first snapshot that shows them after they
+#' were hired.  With \code{hire_date_col} set in the column spec, a hire is
+#' someone whose hire date falls after the first snapshot and by the last;
+#' otherwise it is someone \code{govhr::detect_movement()} sees first appear in
+#' the panel (people present at the first snapshot are not hires).  Shared by
+#' \code{\link{estimate_historical_hiring_rates}} and
+#' \code{\link{estimate_new_hire_profile}}, so both count the same people.
+#'
+#' @param panel_personnel_dt data.table.  Personnel panel (all snapshots).
+#' @param cols Complete column specification from
+#'   \code{\link{define_column_spec}()}; reads \code{personnel_id_col},
+#'   \code{ref_date_col}, \code{status_col} and \code{hire_date_col}.
+#' @return data.table with the person ID and snapshot date columns (plus, from
+#'   \code{govhr::detect_movement()}, its event columns), one row per hire.
+#'   Stops if \code{hire_date_col} is not in the panel.
+#' @keywords internal
 .hire_events <- function(panel_personnel_dt, cols) {
   personnel_id_col <- cols$personnel_id_col
   ref_date_col     <- cols$ref_date_col
@@ -573,7 +589,17 @@ estimate_new_hire_profile <- function(panel_contract_dt,
   data.table::setorderv(profile, c(group_cols, gender_col))[]
 }
 
-# The most common contract type among staff, or blank if there is none.
+#' Find the Most Common Staff Contract Type
+#'
+#' @description
+#' The contract type a new hire is given: the most common among staff
+#' contracts (pension rows, leavers and blanks left out).  Ties go to the
+#' first alphabetically.
+#'
+#' @param contract_type Character.  Contract types, e.g. of recent hires in
+#'   one group.
+#' @return Character scalar, or \code{NA} when no staff contract is given.
+#' @keywords internal
 .most_common_staff_type <- function(contract_type) {
   staff <- contract_type[!is.na(contract_type) & .on_payroll(contract_type)]
   if (length(staff) == 0L) return(NA_character_)

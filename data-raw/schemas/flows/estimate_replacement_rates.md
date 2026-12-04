@@ -16,3 +16,5 @@ flowchart TB
   class N1 fn
 ```
 
+Steps with their own flow: 
+- [`get_primary_contract()`](get_primary_contract.md)

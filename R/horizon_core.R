@@ -172,10 +172,27 @@ compute_inflation_effect <- function(pre_cola_wage_bill, growth_rate) {
   pre_cola_wage_bill * growth_rate
 }
 
-# Internal helper: everyone who left this period, for flow hiring to replace. One
-# row per person, in the group of their main contract. Retirees bring their group
-# with them, because retiring has already zeroed the pay that helps pick the main
-# contract. An exit leaves the contract's pay and dates as they were for picking.
+#' List Everyone Who Left This Year, in Their Group
+#'
+#' @description
+#' The people flow hiring replaces: this year's retirees and other leavers, one
+#' row per person, in the hiring groups of the job they left.  Retirees bring
+#' their group with them (from \code{retirees_dt}), because retiring has already
+#' zeroed the pay that helps pick the main contract.  For other leavers the
+#' group is that of their main payroll contract (\code{get_primary_contract()});
+#' a pension row they also hold is not the job they left.
+#'
+#' @param retirees_dt data.table or \code{NULL}.  This year's retirees, from
+#'   \code{\link{simulate_retirement}()}, holding \code{group_cols}.
+#' @param exits_dt data.table or \code{NULL}.  This year's other leavers, from
+#'   \code{\link{simulate_exits}()}.
+#' @param contract_dt data.table.  The contracts after this year's exits.
+#' @param group_cols Character or \code{NULL}.  The hiring policy's group
+#'   columns.
+#' @param column_spec_args Column names, from \code{\link{define_column_spec}()}.
+#' @return data.table with the person ID column and \code{group_cols}, one row
+#'   per leaver; zero rows when nobody left.
+#' @keywords internal
 .leavers_this_period <- function(retirees_dt, exits_dt, contract_dt, group_cols, column_spec_args) {
   personnel_id_col <- column_spec_args$personnel_id_col
   keep <- c(personnel_id_col, group_cols)

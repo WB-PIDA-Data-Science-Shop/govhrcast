@@ -58,3 +58,4 @@ flowchart TB
 
 Steps with their own flow: 
 - [`select_retirees()`](select_retirees.md)
+- [`get_primary_contract()`](get_primary_contract.md)

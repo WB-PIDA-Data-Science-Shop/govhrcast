@@ -384,12 +384,28 @@ compute_tenure_panel <- function(contract_dt,
   column_spec_args
 }
 
-# Which rows are on the payroll, given the contract type column. Works inside
-# data.table brackets: contract_dt[.on_payroll(get(contract_type_col))].
+#' Tell Which Contracts Are on the Payroll
+#'
+#' @description
+#' The one rule for payroll membership: a contract is on the payroll unless its
+#' type is `"pensioner"` or `"inactive"` (`.OFF_PAYROLL_TYPES`). A blank type
+#' counts as on the payroll. Works inside data.table brackets:
+#' `contract_dt[.on_payroll(get(contract_type_col))]`.
+#'
+#' @param contract_type Character. Contract types, one per row.
+#' @return Logical vector, the same length as `contract_type`.
+#' @keywords internal
 .on_payroll <- function(contract_type) !contract_type %in% .OFF_PAYROLL_TYPES
 
-# Adds up pay across someone's rows. Blank only if every row is blank: no pay
-# recorded is missing data, not a pay of zero.
+#' Add Up Pay Across Someone's Rows
+#'
+#' @description
+#' The sum of `pay`, with blanks counting as 0 — but blank if every value is
+#' blank: no pay recorded at all is missing data, not a pay of zero.
+#'
+#' @param pay Numeric. Pay values, e.g. one person's contracts.
+#' @return Numeric scalar, or `NA` when every value is blank.
+#' @keywords internal
 .total_pay <- function(pay) {
   if (all(is.na(pay))) NA_real_ else sum(as.numeric(pay), na.rm = TRUE)
 }
@@ -534,9 +550,18 @@ compute_tenure_panel <- function(contract_dt,
   contract_dt
 }
 
-# The contracts a policy covers, from those already known to be active. With no
-# defaults$active_types it covers them all. A blank type is missing data and still
-# counts as staff.
+#' Keep the Contracts a Policy Covers
+#'
+#' @description
+#' From contracts already known to be active, keeps those whose type is in the
+#' policy's `defaults$active_types`. With no `active_types`, the policy covers
+#' them all. A blank type is missing data and still counts as staff.
+#'
+#' @param contracts data.table. Active contracts.
+#' @param policy_params List. The policy; only `defaults$active_types` is read.
+#' @param contract_type_col Character. Name of the contract type column.
+#' @return data.table: the rows of `contracts` the policy covers.
+#' @keywords internal
 .covered_by_policy <- function(contracts, policy_params, contract_type_col) {
   active_types <- policy_params$defaults$active_types
   if (is.null(active_types)) return(contracts)
@@ -736,9 +761,19 @@ select_nearest_ref_date <- function(x, as_of_date) {
 }
 
 
-# One snapshot of a panel, without its date column. The rows are picked outside
-# the data.table brackets: inside them, `date` would read a column of that name
-# instead of this argument, and the caller's columns can have any name.
+#' Take One Snapshot of a Panel
+#'
+#' @description
+#' The rows of a panel dated `date`, without the date column. The rows are
+#' picked outside the data.table brackets: inside them, `date` would read a
+#' column of that name instead of this argument, and the caller's columns can
+#' have any name.
+#'
+#' @param panel_dt data.table. A panel of several snapshots.
+#' @param ref_date_col Character. Name of the snapshot date column.
+#' @param date Date. The snapshot to take.
+#' @return data.table: that snapshot's rows, without `ref_date_col`.
+#' @keywords internal
 .panel_snapshot <- function(panel_dt, ref_date_col, date) {
   on_date <- panel_dt[[ref_date_col]] == date
   panel_dt[on_date, !ref_date_col, with = FALSE]
@@ -792,21 +827,36 @@ expand_rate_vector <- function(x, n_periods, param_name) {
 }
 
 
-# Save and restore the caller's random-number state.
-#
-# A run with a `seed` calls set.seed(), which overwrites the session's random
-# stream (.Random.seed in the global environment). simulate_horizon() and
-# simulate_scenario() save the state on entry and restore it with on.exit(),
-# so seeding a run never changes the draws in the user's own code afterwards.
-# .save_rng_state() returns NULL when the session has not drawn a random
-# number yet; .restore_rng_state(NULL) then removes the seed the run created.
-# Base R only -- withr::local_seed() would do the same but is not a
-# dependency of this package.
+#' Save the Caller's Random-Number State
+#'
+#' @description
+#' A run with a `seed` calls `set.seed()`, which overwrites the session's
+#' random stream (`.Random.seed` in the global environment).
+#' `simulate_horizon()` and `simulate_scenario()` save the state on entry with
+#' this function and restore it on exit with [.restore_rng_state()], so seeding
+#' a run never changes the draws in the user's own code afterwards (ADR 0008).
+#' Base R only: `withr::local_seed()` would do the same but is not a dependency
+#' of this package.
+#'
+#' @return The current `.Random.seed`, or `NULL` when the session has not drawn
+#'   a random number yet.
+#' @keywords internal
 .save_rng_state <- function() {
   if (exists(".Random.seed", envir = globalenv(), inherits = FALSE))
     get(".Random.seed", envir = globalenv()) else NULL
 }
 
+#' Restore the Caller's Random-Number State
+#'
+#' @description
+#' Puts back the random-number state [.save_rng_state()] saved at the start of
+#' a run, so a seeded run leaves the user's random stream as it found it.
+#'
+#' @param state The value `.save_rng_state()` returned. `NULL` (the session had
+#'   drawn no random number) removes the seed the run created.
+#' @return Called for its effect on the global environment; the value returned
+#'   (invisibly) is not used.
+#' @keywords internal
 .restore_rng_state <- function(state) {
   if (is.null(state)) {
     if (exists(".Random.seed", envir = globalenv(), inherits = FALSE))

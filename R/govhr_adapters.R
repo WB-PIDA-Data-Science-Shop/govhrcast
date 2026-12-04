@@ -14,12 +14,18 @@
 
 #' Detect Hires and Separations Under the Caller's Column Names
 #'
+#' @description
+#' Calls \code{govhr::detect_movement()}, which only reads columns named
+#' \code{personnel_id} and \code{ref_date}, on a small copy of the columns it
+#' needs, and gives the result back under the caller's names.  The caller's
+#' table is not changed.
+#'
 #' @param panel_personnel_dt data.table.  Personnel panel (all snapshots).
 #' @param personnel_id_col,ref_date_col,status_col Character.  The caller's
 #'   names for the person ID, the snapshot date and the employment status.
 #' @return The \code{govhr::detect_movement()} table, with its ID and date
 #'   columns under the caller's names.
-#' @noRd
+#' @keywords internal
 .govhr_detect_movement <- function(panel_personnel_dt, personnel_id_col, ref_date_col, status_col) {
   caller_ids <- c(personnel_id_col, ref_date_col)
   personnel <- panel_personnel_dt[, c(caller_ids, status_col), with = FALSE]
@@ -31,6 +37,12 @@
 
 #' Attach Contract Columns to Events Under the Caller's Column Names
 #'
+#' @description
+#' Calls \code{govhr::add_contract_to_event()}, which only reads columns named
+#' \code{personnel_id} and \code{ref_date}, on copies of the events and of the
+#' contract columns it needs, and gives the result back under the caller's
+#' names.  The caller's tables are not changed.
+#'
 #' @param events data.table.  Events carrying the caller's ID and date columns.
 #' @param panel_contract_dt data.table.  Contract panel (all snapshots).
 #' @param keep_vars Character vector.  Contract columns to attach.
@@ -38,7 +50,7 @@
 #'   person ID and the snapshot date.
 #' @return \code{events} with \code{keep_vars} attached, one row per event and
 #'   contract value, under the caller's names.
-#' @noRd
+#' @keywords internal
 .govhr_add_contract_to_event <- function(events, panel_contract_dt, keep_vars,
                                          personnel_id_col, ref_date_col) {
   caller_ids <- c(personnel_id_col, ref_date_col)

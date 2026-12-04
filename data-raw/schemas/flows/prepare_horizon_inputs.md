@@ -11,128 +11,146 @@ flowchart TB
     N5(["<b>salary_growth_rate</b> · vector"])
     N6(["<b>pension_cola_rate</b> · vector"])
     N7(["<b>allowance_growth_rate</b> · vector"])
-    N9("<b>movement_policy</b> · list<br/>├─ <b>group_cols</b>: the columns that make a group<br/>├─ <b>policy_table</b>: table: movement_rate from_group -#gt; to_group<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>movement_type</b>: promotion or transfer<br/>#160;#160;#160;#160;├─ <b>movement_strategy</b>: who moves first<br/>#160;#160;#160;#160;└─ <b>salary_update_rule</b>: what happens to pay")
-    N12("<b>exit_policy</b> · list<br/>├─ <b>group_cols</b>: the columns rates vary by, or NULL<br/>├─ <b>policy_table</b>: table: exit_rate by group<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>exit_rate</b>: a flat rate, or<br/>#160;#160;#160;#160;├─ <b>exit_multiplier</b>: x the status-quo rate<br/>#160;#160;#160;#160;├─ <b>exit_strategy</b>: who goes first<br/>#160;#160;#160;#160;└─ <b>active_types</b>: contract types that can exit")
-    N15("<b>retirement_policy</b> · list<br/>├─ <b>group_cols</b>: the columns rates vary by, or NULL<br/>├─ <b>policy_table</b>: table: hazard_rate by age_yr_int (x group)<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>eligibility_type</b>: e.g. hazard_rate<br/>#160;#160;#160;#160;├─ <b>min_age</b>: mandatory age<br/>#160;#160;#160;#160;├─ <b>retire_strategy</b>: who goes first<br/>#160;#160;#160;#160;├─ <b>pension_type</b>: e.g. db<br/>#160;#160;#160;#160;└─ <b>accrual_rate, max_years, replacement_cap</b>: the pension rule")
-    N18("<b>hiring_policy</b> · list<br/>├─ <b>mode</b>: status_quo, flow or stock<br/>├─ <b>group_cols</b>: the columns rates vary by<br/>├─ <b>squorate_dt</b>: table: hiring_rate by group (status quo)<br/>├─ <b>rate_mult</b>: x the status-quo rate<br/>├─ <b>salary_scale</b>: table: pay for new hires, by group<br/>├─ <b>new_hire_profile</b>: table: gender share, entry_age, contract_type by group<br/>└─ <b>new_hire_profile_overall</b>: the same, across all groups")
-    N37("<b>allowance_policy</b> · list<br/>├─ <b>group_cols</b>: the group columns, with allowance_type<br/>├─ <b>policy_table</b>: table: amount by group x allowance_type<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;└─ <b>amount</b>: for groups without a row")
-    N40["<b>salary_scale_dt</b> · table<br/>unit = one row per pay group<br/>main columns = the group columns, e.g. est_id, gross_salary_lcu"]
+    N9["<b>salary_scale_dt</b> · table<br/>unit = one row per pay group<br/>main columns = the group columns, e.g. est_id, gross_salary_lcu"]
+    N12("<b>hiring_policy</b> · list<br/>├─ <b>mode</b>: status_quo, flow or stock<br/>├─ <b>group_cols</b>: the columns rates vary by<br/>├─ <b>squorate_dt</b>: table: hiring_rate by group (status quo)<br/>├─ <b>rate_mult</b>: x the status-quo rate<br/>├─ <b>salary_scale</b>: table: pay for new hires, by group<br/>├─ <b>new_hire_profile</b>: table: gender share, entry_age, contract_type by group<br/>└─ <b>new_hire_profile_overall</b>: the same, across all groups")
+    N14("<b>movement_policy</b> · list<br/>├─ <b>group_cols</b>: the columns that make a group<br/>├─ <b>policy_table</b>: table: movement_rate from_group -#gt; to_group<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>movement_type</b>: promotion or transfer<br/>#160;#160;#160;#160;├─ <b>movement_strategy</b>: who moves first<br/>#160;#160;#160;#160;└─ <b>salary_update_rule</b>: what happens to pay")
+    N17("<b>exit_policy</b> · list<br/>├─ <b>group_cols</b>: the columns rates vary by, or NULL<br/>├─ <b>policy_table</b>: table: exit_rate by group<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>exit_rate</b>: a flat rate, or<br/>#160;#160;#160;#160;├─ <b>exit_multiplier</b>: x the status-quo rate<br/>#160;#160;#160;#160;├─ <b>exit_strategy</b>: who goes first<br/>#160;#160;#160;#160;└─ <b>active_types</b>: contract types that can exit")
+    N20("<b>retirement_policy</b> · list<br/>├─ <b>group_cols</b>: the columns rates vary by, or NULL<br/>├─ <b>policy_table</b>: table: hazard_rate by age_yr_int (x group)<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>eligibility_type</b>: e.g. hazard_rate<br/>#160;#160;#160;#160;├─ <b>min_age</b>: mandatory age<br/>#160;#160;#160;#160;├─ <b>retire_strategy</b>: who goes first<br/>#160;#160;#160;#160;├─ <b>pension_type</b>: e.g. db<br/>#160;#160;#160;#160;└─ <b>accrual_rate, max_years, replacement_cap</b>: the pension rule")
+    N34("<b>allowance_policy</b> · list<br/>├─ <b>group_cols</b>: the group columns, with allowance_type<br/>├─ <b>policy_table</b>: table: amount by group x allowance_type<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;└─ <b>amount</b>: for groups without a row")
   end
   subgraph G2["0. Validate and set up"]
     N1["<b>.fill_age_tenure_col_names()</b>"]
-    N8["<b>precompute_movement_rates()</b>"]
-    N10("<b>movement_policy</b> · list<br/>├─ <b>group_cols</b>: the columns that make a group<br/>├─ <b>policy_table</b>: table: movement_rate from_group -#gt; to_group<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>movement_type</b>: promotion or transfer<br/>#160;#160;#160;#160;├─ <b>movement_strategy</b>: who moves first<br/>#160;#160;#160;#160;└─ <b>salary_update_rule</b>: what happens to pay")
-    N11["<b>precompute_exit_rates()</b>"]
-    N13("<b>exit_policy</b> · list<br/>├─ <b>group_cols</b>: the columns rates vary by, or NULL<br/>├─ <b>policy_table</b>: table: exit_rate by group<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>exit_rate</b>: a flat rate, or<br/>#160;#160;#160;#160;├─ <b>exit_multiplier</b>: x the status-quo rate<br/>#160;#160;#160;#160;├─ <b>exit_strategy</b>: who goes first<br/>#160;#160;#160;#160;└─ <b>active_types</b>: contract types that can exit")
-    N14["<b>precompute_retirement_rates()</b>"]
-    N16("<b>retirement_policy</b> · list<br/>├─ <b>group_cols</b>: the columns rates vary by, or NULL<br/>├─ <b>policy_table</b>: table: hazard_rate by age_yr_int (x group)<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>eligibility_type</b>: e.g. hazard_rate<br/>#160;#160;#160;#160;├─ <b>min_age</b>: mandatory age<br/>#160;#160;#160;#160;├─ <b>retire_strategy</b>: who goes first<br/>#160;#160;#160;#160;├─ <b>pension_type</b>: e.g. db<br/>#160;#160;#160;#160;└─ <b>accrual_rate, max_years, replacement_cap</b>: the pension rule")
-    N17["<b>precompute_hiring_rates()</b>"]
-    N19("<b>hiring_policy</b> · list<br/>├─ <b>mode</b>: status_quo, flow or stock<br/>├─ <b>group_cols</b>: the columns rates vary by<br/>├─ <b>squorate_dt</b>: table: hiring_rate by group (status quo)<br/>├─ <b>rate_mult</b>: x the status-quo rate<br/>├─ <b>salary_scale</b>: table: pay for new hires, by group<br/>├─ <b>new_hire_profile</b>: table: gender share, entry_age, contract_type by group<br/>└─ <b>new_hire_profile_overall</b>: the same, across all groups")
-    N20["<b>precompute_new_hire_profile()</b>"]
-    N21("<b>hiring_policy</b> · list<br/>├─ <b>new_hire_profile</b><br/>└─ <b>new_hire_profile_overall</b>")
-    N24["update <b>contract_dt</b>"]
-    N25["change <b>contract_dt</b> in place"]
-    N26["<b>.empty_pensioner_register()</b>"]
-    N27["<b>pensioner_register</b> · table<br/>unit = one row per retiree per year retired<br/>main columns = personnel_id, pension_amount, final_salary<br/>#160;#160;#160;#160;#160;#160;#160;#160;tenure_years_at_retirement, age_at_retirement, period_date"]
+    N8["<b>.make_salary_scales()</b>"]
+    N10["<b>salary_scale_dt</b> · table<br/>unit = one row per pay group<br/>main columns = the group columns, e.g. est_id, gross_salary_lcu"]
+    N13["<b>precompute_movement_rates()</b>"]
+    N15("<b>movement_policy</b> · list<br/>├─ <b>group_cols</b>: the columns that make a group<br/>├─ <b>policy_table</b>: table: movement_rate from_group -#gt; to_group<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>movement_type</b>: promotion or transfer<br/>#160;#160;#160;#160;├─ <b>movement_strategy</b>: who moves first<br/>#160;#160;#160;#160;└─ <b>salary_update_rule</b>: what happens to pay")
+    N16["<b>precompute_exit_rates()</b>"]
+    N18("<b>exit_policy</b> · list<br/>├─ <b>group_cols</b>: the columns rates vary by, or NULL<br/>├─ <b>policy_table</b>: table: exit_rate by group<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>exit_rate</b>: a flat rate, or<br/>#160;#160;#160;#160;├─ <b>exit_multiplier</b>: x the status-quo rate<br/>#160;#160;#160;#160;├─ <b>exit_strategy</b>: who goes first<br/>#160;#160;#160;#160;└─ <b>active_types</b>: contract types that can exit")
+    N19["<b>precompute_retirement_rates()</b>"]
+    N21("<b>retirement_policy</b> · list<br/>├─ <b>group_cols</b>: the columns rates vary by, or NULL<br/>├─ <b>policy_table</b>: table: hazard_rate by age_yr_int (x group)<br/>└─ <b>defaults</b>: list<br/>#160;#160;#160;#160;├─ <b>eligibility_type</b>: e.g. hazard_rate<br/>#160;#160;#160;#160;├─ <b>min_age</b>: mandatory age<br/>#160;#160;#160;#160;├─ <b>retire_strategy</b>: who goes first<br/>#160;#160;#160;#160;├─ <b>pension_type</b>: e.g. db<br/>#160;#160;#160;#160;└─ <b>accrual_rate, max_years, replacement_cap</b>: the pension rule")
+    N22["<b>precompute_hiring_rates()</b>"]
+    N23("<b>hiring_policy</b> · list<br/>├─ <b>mode</b>: status_quo, flow or stock<br/>├─ <b>group_cols</b>: the columns rates vary by<br/>├─ <b>squorate_dt</b>: table: hiring_rate by group (status quo)<br/>├─ <b>rate_mult</b>: x the status-quo rate<br/>├─ <b>salary_scale</b>: table: pay for new hires, by group<br/>├─ <b>new_hire_profile</b>: table: gender share, entry_age, contract_type by group<br/>└─ <b>new_hire_profile_overall</b>: the same, across all groups")
+    N24["<b>precompute_new_hire_profile()</b>"]
+    N25("<b>hiring_policy</b> · list<br/>├─ <b>new_hire_profile</b><br/>└─ <b>new_hire_profile_overall</b>")
+    N28["change <b>contract_dt</b> in place"]
+    N29["update <b>contract_dt</b>"]
+    N30["<b>.sum_salary_cols()</b>"]
+    N31["change <b>personnel_dt</b> in place"]
+    N32["change <b>contract_dt</b> in place"]
+    N33["<b>.report_salary_cols_coverage()</b>"]
+    N35["<b>.empty_pensioner_register()</b>"]
+    N36["<b>pensioner_register</b> · table<br/>unit = one row per retiree per year retired<br/>main columns = personnel_id, pension_amount, final_salary<br/>#160;#160;#160;#160;#160;#160;#160;#160;tenure_years_at_retirement, age_at_retirement, period_date"]
   end
-  subgraph G8["0. Validate and set up · if contract_dt has the ref_date_col column"]
-    N22["update <b>contract_dt</b>"]
+  subgraph G7["0. Validate and set up · if hiring_policy$salary_scale is given"]
+    N11["<b>.make_salary_scales()</b>"]
   end
-  subgraph G9["0. Validate and set up · if personnel_dt has the ref_date_col column"]
-    N23["update <b>personnel_dt</b>"]
+  subgraph G9["0. Validate and set up · if contract_dt has the ref_date_col column"]
+    N26["update <b>contract_dt</b>"]
   end
-  subgraph G10["0. Validate and set up · if nrow(existing_pensioners) #gt; 0L"]
-    N30["update <b>pensioner_register</b>"]
-    N31["update <b>personnel_dt</b>"]
+  subgraph G10["0. Validate and set up · if personnel_dt has the ref_date_col column"]
+    N27["update <b>personnel_dt</b>"]
   end
-  subgraph G11["0. Validate and set up · if nrow(existing_pensioners) #gt; 0L · if birth_date_col is given and personnel_dt has the birth_date_col column"]
-    N28["change <b>age_lookup</b> in place"]
-    N29["change <b>seed_reg</b> in place"]
+  subgraph G11["0. Validate and set up · if nrow(existing_pensioners) #gt; 0L"]
+    N37["change <b>existing_pensioners</b> in place"]
+    N38["<b>.sum_salary_cols()</b>"]
+    N41["update <b>pensioner_register</b>"]
   end
-  subgraph G13["Age and tenure at baseline_date, where the data do not hold them · if .age_missing_ and birth_date_col is given and birth_date_col %in% na..."]
-    N32["change <b>personnel_dt</b> in place"]
+  subgraph G12["0. Validate and set up · if nrow(existing_pensioners) #gt; 0L · if birth_date_col is given and personnel_dt has the birth_date_col column"]
+    N39["change <b>age_lookup</b> in place"]
+    N40["change <b>seed_reg</b> in place"]
   end
-  subgraph G14["Age and tenure at baseline_date, where the data do not hold them · if .tenure_missing_"]
-    N33["<b>compute_tenure()</b>"]
+  subgraph G14["Age and tenure at baseline_date, where the data do not hold them · if .age_missing_ and birth_date_col is given and birth_date_col %in% na..."]
+    N42["change <b>personnel_dt</b> in place"]
   end
-  subgraph G15["Age and tenure at baseline_date, where the data do not hold them · if .tenure_missing_ · if nrow(tenure_init) #gt; 0L · if is.integer(personnel_dt[[tenure_col]])"]
-    N34["change <b>personnel_dt</b> in place"]
+  subgraph G15["Age and tenure at baseline_date, where the data do not hold them · if .tenure_missing_"]
+    N43["<b>compute_tenure()</b>"]
   end
-  subgraph G16["Age and tenure at baseline_date, where the data do not hold them · if .tenure_missing_ · if nrow(tenure_init) #gt; 0L"]
-    N35["change <b>personnel_dt</b> in place"]
+  subgraph G16["Age and tenure at baseline_date, where the data do not hold them · if .tenure_missing_ · if nrow(tenure_init) #gt; 0L · if is.integer(personnel_dt[[tenure_col]])"]
+    N44["change <b>personnel_dt</b> in place"]
   end
-  subgraph G18["Age and tenure at baseline_date, where the data do not hold them · if allowance_policy is given"]
-    N36["<b>simulate_allowances()</b>"]
-    N38("<b>alw0</b> · list<br/>├─ <b>allowance_dt</b>: table, one row per contract, allowance type and year <i>(not read here)</i><br/>├─ <b>contract_dt</b>: table, one row per contract <i>(not read here)</i><br/>├─ <b>personnel_dt</b>: table, one row per person <i>(not read here)</i><br/>└─ <b>summary</b>: table, one row: this step's counts and costs")
+  subgraph G17["Age and tenure at baseline_date, where the data do not hold them · if .tenure_missing_ · if nrow(tenure_init) #gt; 0L"]
+    N45["change <b>personnel_dt</b> in place"]
   end
-  subgraph G19["Hands back"]
-    N39("<b>result</b> · list<br/>├─ <b>contract_dt</b>: table, one row per contract<br/>├─ <b>personnel_dt</b>: table, one row per person<br/>├─ <b>salary_scale_dt</b>: table, one row per pay group<br/>├─ <b>pensioner_register</b>: table, one row per retiree per year retired<br/>├─ <b>retirement_policy</b>: list<br/>├─ <b>exit_policy</b>: list<br/>├─ <b>movement_policy</b>: list<br/>├─ <b>hiring_policy</b>: list<br/>├─ <b>column_spec_args</b><br/>├─ <b>baseline_date</b><br/>├─ <b>n_periods</b><br/>├─ <b>salary_growth_rate</b><br/>├─ <b>pension_cola_rate</b><br/>├─ <b>allowance_growth_rate</b><br/>└─ <b>period0_allowance_cost</b>")
+  subgraph G19["Age and tenure at baseline_date, where the data do not hold them · if allowance_policy is given"]
+    N46["<b>simulate_allowances()</b>"]
+    N47("<b>alw0</b> · list<br/>├─ <b>allowance_dt</b>: table, one row per contract, allowance type and year <i>(not read here)</i><br/>├─ <b>contract_dt</b>: table, one row per contract <i>(not read here)</i><br/>├─ <b>personnel_dt</b>: table, one row per person <i>(not read here)</i><br/>└─ <b>summary</b>: table, one row: this step's counts and costs")
+  end
+  subgraph G20["Hands back"]
+    N48("<b>result</b> · list<br/>├─ <b>contract_dt</b>: table, one row per contract<br/>├─ <b>personnel_dt</b>: table, one row per person<br/>├─ <b>salary_scale_dt</b>: table, one row per pay group<br/>├─ <b>pensioner_register</b>: table, one row per retiree per year retired<br/>├─ <b>retirement_policy</b>: list<br/>├─ <b>exit_policy</b>: list<br/>├─ <b>movement_policy</b>: list<br/>├─ <b>hiring_policy</b>: list<br/>├─ <b>column_spec_args</b><br/>├─ <b>baseline_date</b><br/>├─ <b>n_periods</b><br/>├─ <b>salary_growth_rate</b><br/>├─ <b>pension_cola_rate</b><br/>├─ <b>allowance_growth_rate</b><br/>└─ <b>period0_allowance_cost</b>")
   end
   N9 --> N8
-  N3 -->|"has_panel"| N8
   N8 --> N10
-  N12 --> N11
-  N3 -->|"has_panel"| N11
-  N4 --> N11
-  N11 --> N13
-  N15 --> N14
-  N3 -->|"has_panel"| N14
-  N4 --> N14
-  N14 --> N16
-  N18 --> N17
-  N3 -->|"has_panel"| N17
-  N4 --> N17
-  N17 --> N19
-  N19 --> N20
-  N3 -->|"has_panel"| N20
-  N4 --> N20
-  N20 --> N21
-  N3 --> N22
-  N4 -->|"baseline_date"| N22
-  N4 -->|"baseline_date"| N23
-  N22 -->|".is_pension_row_"| N24
+  N12 -->|"$salary_scale"| N11
+  N14 --> N13
+  N3 -->|"has_panel"| N13
+  N13 --> N15
+  N17 --> N16
+  N3 -->|"has_panel"| N16
+  N4 --> N16
+  N16 --> N18
+  N20 --> N19
+  N3 -->|"has_panel"| N19
+  N4 --> N19
+  N19 --> N21
+  N12 --> N22
+  N3 -->|"has_panel"| N22
+  N4 --> N22
+  N22 --> N23
+  N23 --> N24
+  N3 -->|"has_panel"| N24
+  N4 --> N24
   N24 --> N25
-  N26 --> N27
-  N23 -->|"age_lookup"| N28
-  N22 -->|"seed_reg"| N29
-  N27 --> N30
+  N3 --> N26
+  N4 -->|"baseline_date"| N26
+  N4 -->|"baseline_date"| N27
+  N26 --> N28
+  N28 --> N29
+  N26 -->|".is_pension_row_"| N29
   N29 --> N30
-  N23 --> N31
-  N22 -->|"existing_pensioners"| N31
-  N25 --> N31
-  N31 --> N32
-  N25 --> N33
-  N4 -->|"baseline_date"| N33
-  N32 --> N34
-  N34 --> N35
-  N25 --> N36
+  N27 --> N31
+  N29 --> N32
+  N32 --> N33
+  N34 --> N33
   N35 --> N36
-  N37 --> N36
-  N4 -->|"baseline_date"| N36
-  N36 --> N38
-  N25 -->|"contract_dt"| N39
-  N35 -->|"personnel_dt"| N39
-  N40 -->|"salary_scale_dt"| N39
-  N30 -->|"pensioner_register"| N39
-  N16 -->|"retirement_policy"| N39
-  N13 -->|"exit_policy"| N39
-  N10 -->|"movement_policy"| N39
-  N21 -->|"hiring_policy"| N39
-  N4 -->|"baseline_date"| N39
-  N2 -->|"n_periods, salary_growth_rate, pension_cola_rate, allowance_growth_rate"| N39
-  N38 -->|"period0_allowance_cost"| N39
+  N26 -->|"existing_pensioners"| N37
+  N37 --> N38
+  N31 -->|"age_lookup"| N39
+  N37 -->|"seed_reg"| N40
+  N36 --> N41
+  N40 --> N41
+  N31 --> N42
+  N32 --> N43
+  N4 -->|"baseline_date"| N43
+  N42 --> N44
+  N44 --> N45
+  N32 --> N46
+  N45 --> N46
+  N34 --> N46
+  N4 -->|"baseline_date"| N46
+  N46 --> N47
+  N32 -->|"contract_dt"| N48
+  N45 -->|"personnel_dt"| N48
+  N10 -->|"salary_scale_dt"| N48
+  N41 -->|"pensioner_register"| N48
+  N21 -->|"retirement_policy"| N48
+  N18 -->|"exit_policy"| N48
+  N15 -->|"movement_policy"| N48
+  N25 -->|"hiring_policy"| N48
+  N4 -->|"baseline_date"| N48
+  N2 -->|"n_periods, salary_growth_rate, pension_cola_rate, allowance_growth_rate"| N48
+  N47 -->|"period0_allowance_cost"| N48
   classDef fn fill:#c9eef4,stroke:#2b7a87,color:#10232a
   classDef tbl fill:#dfe8f7,stroke:#4a6a9e,color:#141c2b
   classDef lst fill:#e3f1df,stroke:#4f8a45,color:#16240f
   classDef vec fill:#f3ecd6,stroke:#9a7b25,color:#2a2108
   classDef inl fill:#ffffff,stroke:#6b7280,stroke-dasharray:5 4,color:#1f2937
   classDef res fill:#f6d3c8,stroke:#b4573a,color:#2b130b
-  class N1,N8,N11,N14,N17,N20,N26,N33,N36 fn
-  class N3,N4,N27,N40 tbl
-  class N9,N10,N12,N13,N15,N16,N18,N19,N21,N37,N38 lst
+  class N1,N8,N11,N13,N16,N19,N22,N24,N30,N33,N35,N38,N43,N46 fn
+  class N3,N4,N9,N10,N36 tbl
+  class N12,N14,N15,N17,N18,N20,N21,N23,N25,N34,N47 lst
   class N2,N5,N6,N7 vec
-  class N22,N23,N24,N25,N28,N29,N30,N31,N32,N34,N35 inl
-  class N39 res
+  class N26,N27,N28,N29,N31,N32,N37,N39,N40,N41,N42,N44,N45 inl
+  class N48 res
 ```
 
 Steps with their own flow: 
@@ -141,4 +159,5 @@ Steps with their own flow:
 - [`precompute_retirement_rates()`](precompute_retirement_rates.md)
 - [`precompute_hiring_rates()`](precompute_hiring_rates.md)
 - [`precompute_new_hire_profile()`](precompute_new_hire_profile.md)
+- [`.report_salary_cols_coverage()`](dot-report_salary_cols_coverage.md)
 - [`simulate_allowances()`](simulate_allowances.md)

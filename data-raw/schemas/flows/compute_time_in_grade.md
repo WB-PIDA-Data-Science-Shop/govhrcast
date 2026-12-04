@@ -46,3 +46,5 @@ flowchart TB
   class N3,N4,N5,N6,N7,N8,N10,N11,N12 inl
 ```
 
+Steps with their own flow: 
+- [`get_primary_contract()`](get_primary_contract.md)

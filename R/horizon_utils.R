@@ -82,9 +82,16 @@
   invisible(NULL)
 }
 
-# Internal helper: the latest snapshot date that both tables hold, which is where
-# a projection starts when the caller names no date. Personnel may have no date
-# column, in which case the contract table decides. Stops if no date is found.
+#' Find the Latest Snapshot Both Tables Hold
+#'
+#' @description
+#' Where a projection starts when the caller gives no `baseline_date`. If the
+#' personnel table has no date column, the contract table decides.
+#'
+#' @param contract_dt,personnel_dt data.table. The input panels.
+#' @param ref_date_col Character. Name of the snapshot date column.
+#' @return Date. Stops if no snapshot date is found in both tables.
+#' @keywords internal
 .latest_snapshot <- function(contract_dt, personnel_dt, ref_date_col) {
   dates <- contract_dt[[ref_date_col]]
   if (ref_date_col %in% names(personnel_dt)) {
@@ -101,8 +108,18 @@
   as.Date(max(dates, na.rm = TRUE))
 }
 
-# Internal helper: the pensioner register before anyone is on it, keyed by the
-# caller's person ID column.
+#' Create an Empty Pensioner Register
+#'
+#' @description
+#' The pensioner register before anyone is on it, with its columns and types
+#' set, so registers from different years and runs stack with `rbindlist()`.
+#'
+#' @param personnel_id_col Character. The caller's name for the person ID
+#'   column.
+#' @return Zero-row data.table with the person ID column, `pension_amount`,
+#'   `final_salary`, `tenure_years_at_retirement`, `age_at_retirement`,
+#'   `retire_reason` and `period_date`.
+#' @keywords internal
 .empty_pensioner_register <- function(personnel_id_col) {
   register <- data.table::data.table(
     .id                        = character(0),
@@ -116,9 +133,17 @@
   data.table::setnames(register, ".id", personnel_id_col)
 }
 
-# ---------------------------------------------------------------------------
-# Helper: advance Date by n units (year / month / day)
-# ---------------------------------------------------------------------------
+#' Move a Date Forward by Whole Years, Months or Days
+#'
+#' @description
+#' Gives the date of each projected year: the baseline plus `n` years.
+#' Calendar arithmetic, so 1 March plus one year is 1 March.
+#'
+#' @param date Date. The starting date.
+#' @param n Integer. How many units to move forward. Default 1.
+#' @param unit Character. `"year"` (default), `"month"` or `"day"`.
+#' @return Date. Stops on an unknown `unit`.
+#' @keywords internal
 .advance_period <- function(date, n = 1L, unit = "year") {
   switch(
     unit,

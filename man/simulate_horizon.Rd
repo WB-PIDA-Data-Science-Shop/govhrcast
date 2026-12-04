@@ -274,7 +274,7 @@ The main entry point of govhrcast.  Starting from a snapshot of HRMIS
 microdata, \code{simulate_horizon()} moves the workforce forward one year
 at a time for \code{n_periods} years.  Each year it applies five
 policies -- retirement, other exits, promotions/transfers, hiring and
-allowances -- then ages staff and applies salary inflation.  It returns
+allowances -- and ages everyone and applies salary inflation.  It returns
 one row per year that breaks the change in the wage bill down into what
 caused it: savings from people leaving, the cost of promotions and
 transfers, the cost of new hires, and inflation.
@@ -369,14 +369,16 @@ from then on they age, retire and exit like everyone else (see
 \code{hire_date_col}, or in \code{first_employment_date} when you name
 no such column, and their contract tenure starts at 0.  What the model
 does not know about them (e.g. education, hours, occupation) is blank.
-\item \strong{Allowances} -- allowance amounts are assigned to every
-active contract.
 \item \strong{Aging} -- everyone ages a year, pensioners and people who
 have left included; staff also gain a year of tenure, and their
 contracts a year of contract tenure.
-\item \strong{Inflation} -- salaries, the pay scale, pensions (on the
-register and on the pension rows) and allowance amounts grow by their
-growth rates.
+\item \strong{Inflation} -- salaries, the pay scale and allowance amounts
+grow by their growth rates.
+\item \strong{Allowances} -- this year's (grown) allowance amounts are
+assigned to every active contract, after movements and hiring have
+settled who is in which group.
+\item \strong{Pension growth} -- pensions (on the register and on the
+pension rows) grow by \code{pension_cola_rate}.
 }
 The order matters: people who retire or leave are not available to be
 promoted, and hiring sees the vacancies created earlier in the year.

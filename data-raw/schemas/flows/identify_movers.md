@@ -34,20 +34,22 @@ flowchart TB
   subgraph G9["Compute time-in-grade for tenure-based PROMOTION strategy · otherwise (not: needs_tig and contract_dt has the ref_date_col column) · if needs_tig"]
     N16["change <b>workforce</b> in place"]
   end
-  subgraph G10["Compute max_salary per from_group for wage_based promotion · if movement_strategy == #quot;wage_based#quot; and workforce has the salary_col column"]
-    N17["update <b>max_salary_dt</b>"]
-    N18["update <b>workforce</b>"]
-    N19["change <b>workforce</b> in place"]
+  subgraph G10["Compute max_salary per from_group for wage_based promotion · if movement_strategy == #quot;wage_based#quot; and all(salary_col %in% names(work..."]
+    N17["change <b>workforce</b> in place"]
+    N18["<b>.sum_salary_cols()</b>"]
+    N19["update <b>max_salary_dt</b>"]
+    N20["update <b>workforce</b>"]
+    N21["change <b>workforce</b> in place"]
   end
   subgraph G11["Select movers for each from_group -#gt; to_group transition · for each i from 1 to nrow(demand_dt)"]
-    N20["<b>.movers_table()</b>"]
+    N22["<b>.movers_table()</b>"]
   end
   subgraph G12["Select movers for each from_group -#gt; to_group transition"]
-    N21["update <b>movers_dt</b>"]
+    N23["update <b>movers_dt</b>"]
   end
   subgraph G13["Select movers for each from_group -#gt; to_group transition · if nrow(movers_dt) == 0"]
-    N22["<b>.movers_table()</b>"]
-    N23["<b>movers_dt</b> · table<br/>unit = one row per person moving<br/>main columns = .id, from_group, to_group"]
+    N24["<b>.movers_table()</b>"]
+    N25["<b>movers_dt</b> · table<br/>unit = one row per person moving<br/>main columns = .id, from_group, to_group"]
   end
   N5 --> N4
   N1 -->|"as_of_date"| N4
@@ -71,24 +73,27 @@ flowchart TB
   N15 --> N16
   N16 --> N17
   N17 --> N18
-  N16 --> N18
-  N18 --> N19
-  N19 -->|"selected_ids"| N20
-  N20 -->|"mover_list[[i]]"| N21
-  N22 --> N23
+  N17 --> N19
+  N19 --> N20
+  N17 --> N20
+  N20 --> N21
+  N21 -->|"selected_ids"| N22
+  N22 -->|"mover_list[[i]]"| N23
+  N24 --> N25
   classDef fn fill:#c9eef4,stroke:#2b7a87,color:#10232a
   classDef tbl fill:#dfe8f7,stroke:#4a6a9e,color:#141c2b
   classDef lst fill:#e3f1df,stroke:#4f8a45,color:#16240f
   classDef vec fill:#f3ecd6,stroke:#9a7b25,color:#2a2108
   classDef inl fill:#ffffff,stroke:#6b7280,stroke-dasharray:5 4,color:#1f2937
   classDef res fill:#f6d3c8,stroke:#b4573a,color:#2b130b
-  class N2,N4,N6,N7,N10,N13,N20,N22 fn
+  class N2,N4,N6,N7,N10,N13,N18,N22,N24 fn
   class N5,N11,N14 tbl
   class N3 lst
   class N1 vec
-  class N8,N9,N12,N15,N16,N17,N18,N19,N21 inl
-  class N23 res
+  class N8,N9,N12,N15,N16,N17,N19,N20,N21,N23 inl
+  class N25 res
 ```
 
 Steps with their own flow: 
+- [`get_primary_contract()`](get_primary_contract.md)
 - [`compute_time_in_grade()`](compute_time_in_grade.md)
