@@ -51,8 +51,8 @@ test_that("design_hiring_policy_flow validates a scalar replacement_rate", {
 })
 
 test_that("design_hiring_policy_flow validates salary_scale type", {
-  expect_error(design_hiring_policy_flow(replacement_rate = 1, salary_scale = data.frame(x = 1)),
-              regexp = "data.table")
+  expect_error(design_hiring_policy_flow(replacement_rate = 1, salary_scale = 50000),
+              regexp = "salary_scale must be a data.table, a data.frame")
 })
 
 # =============================================================================
@@ -278,7 +278,7 @@ test_that("design_hiring_policy_adjustment checks the table as soon as it is cal
   expect_error(adjust(data.table(est_id = c("E1", "E1"), hiring_rate = 0.1), group_cols = "est_id"),
                "more than one row for the same group")
   expect_error(adjust(data.table(hiring_rate = 0.1), unmatched_rate = -1))
-  expect_error(adjust(data.table(hiring_rate = 0.1), salary_scale = data.frame(x = 1)), "salary_scale")
+  expect_error(adjust(data.table(hiring_rate = 0.1), salary_scale = 50000), "salary_scale")
 })
 
 # Through simulate_horizon(), on panel data, where rates are otherwise estimated

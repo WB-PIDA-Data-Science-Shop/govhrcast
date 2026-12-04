@@ -25,7 +25,7 @@
 #' you will double-count: the old lump allowance is still sitting inside 
 #' \code{gross_salary_lcu}, and this module's per-type amounts are added 
 #' on top of it a second time. When allowance modeling is active, 
-#' whatever salary figure you track alongside it (e.g. \code{salary_col} 
+#' whatever salary figure you track alongside it (e.g. \code{salary_cols} 
 #' elsewhere in the pipeline) should represent \strong{base} compensation 
 #' only -- \code{base_salary_lcu} in the bundled data, not \code{gross_salary_lcu}. 
 #' This is a data-authoring responsibility, not something this function 

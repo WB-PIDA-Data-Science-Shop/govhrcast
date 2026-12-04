@@ -11,8 +11,8 @@
     21L, 25L, 22L), non_ret_exit_savings = c(44508.6, 53242.2975, 
     48578.6367407547, 55914.6338902266, 52901.3226735984), pension_cost_new = c(20561.998755373, 
     29919.5307183162, 35276.7733029117, 22663.455735527, 45452.1601549075
-    ), pension_cost_total = c(21590.0986931417, 54085.1108820308, 
-    93829.9783941896, 122318.105836202, 176158.779290666), n_promotions = c(0L, 
+    ), pension_cost_total = c(829973.296693142, 902887.468782031, 
+    985072.45418919, 1058122.70542095, 1158753.60885465), n_promotions = c(0L, 
     0L, 0L, 0L, 0L), n_transfers = c(9L, 14L, 9L, 9L, 11L), promotion_effect = c(0, 
     0, 0, 0, 0), transfer_effect = c(0, 0, 0, 0, 0), n_hires = c(28L, 
     35L, 46L, 56L, 75L), hiring_effect = c(56068.1889878986, 73215.8976359971, 
@@ -36,10 +36,10 @@
     2525768.19921245, 2552042.15698883, 2627477.95656714, 2738656.931964
     ), total_wage_bill_end = c(2525768.19921245, 2552042.15698883, 
     2627477.95656714, 2738656.931964, 2902955.43860313)), row.names = c(NA, 
-    -5L), class = "data.frame"), register = list(rows = 422L, pension_total = 176158.779290666, 
-        final_salary_total = 303779.719451438))
+    -5L), class = "data.frame"), register = list(rows = 422L, pension_total = 1158753.60885465, 
+        final_salary_total = 1073668.47945144))
 
-# characterisation B: default names throughout, gross salary as pay
+# characterisation B: default names throughout, gross salary as pay, no allowances
 
     list(comparison = structure(list(is_baseline = c(FALSE, FALSE, 
     FALSE, FALSE, FALSE), period = 1:5, period_start_date = c("2012-09-01", 
@@ -62,8 +62,7 @@
     123507.15120583, 127061.299178697, 132852.446427745, 139757.139261063
     ), n_headcount_end = c(920L, 897L, 894L, 899L, 921L), wage_bill_end = c(2561196.08379479, 
     2593650.17532242, 2668287.28275264, 2789901.37498265, 2934899.92448233
-    ), allowance_cost_end = c(462096.671280002, 430754.004750936, 
-    414529.106654163, 406307.766240271, 396390.15663228), exit_savings_pct_of_end_bill = c(0.0266580760575107, 
+    ), allowance_cost_end = c(0, 0, 0, 0, 0), exit_savings_pct_of_end_bill = c(0.0266580760575107, 
     0.0391246170996771, 0.027572328849502, 0.0301331767603336, 0.0446359840929821
     ), non_ret_exit_savings_pct_of_end_bill = c(0.0236402790021021, 
     0.0268148602543727, 0.032203529095396, 0.0263677409614372, 0.0228366669994034
@@ -72,11 +71,10 @@
     0.0308333321442864, 0.0401287262108698, 0.0524726913842685, 0.0692585417099464
     ), downsizing_savings_pct_of_end_bill = c(0, 0, 0, 0, 0), inflation_effect_pct_of_end_bill = c(0.0476190476190476, 
     0.0476190476190476, 0.0476190476190476, 0.0476190476190476, 0.0476190476190476
-    ), allowance_cost_start = c(477358.73, 462096.671280002, 430754.004750936, 
-    414529.106654163, 406307.766240271), total_wage_bill_start = c(2955592.89, 
-    3023292.75507479, 3024404.18007336, 3082816.38940681, 3196209.14122292
-    ), total_wage_bill_end = c(3023292.75507479, 3024404.18007336, 
-    3082816.38940681, 3196209.14122292, 3331290.08111461)), row.names = c(NA, 
+    ), allowance_cost_start = c(0, 0, 0, 0, 0), total_wage_bill_start = c(2478234.16, 
+    2561196.08379479, 2593650.17532242, 2668287.28275264, 2789901.37498265
+    ), total_wage_bill_end = c(2561196.08379479, 2593650.17532242, 
+    2668287.28275264, 2789901.37498265, 2934899.92448233)), row.names = c(NA, 
     -5L), class = "data.frame"), register = list(rows = 428L, pension_total = 1248208.78616334, 
         final_salary_total = 1228282.52204494))
 

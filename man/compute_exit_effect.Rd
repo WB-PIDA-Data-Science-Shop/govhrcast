@@ -4,20 +4,20 @@
 \alias{compute_exit_effect}
 \title{Compute Exit Effect}
 \usage{
-compute_exit_effect(retirees_dt, salary_col = "gross_salary_lcu")
+compute_exit_effect(retirees_dt, salary_cols = "gross_salary_lcu")
 }
 \arguments{
 \item{retirees_dt}{A data frame or \code{data.table} containing the employees
 who exited the workforce. If \code{NULL} or empty, the function returns
 \code{0}.}
 
-\item{salary_col}{A character string giving the name of the salary variable
-in \code{retirees_dt}. Defaults to \code{"gross_salary_lcu"}.}
+\item{salary_cols}{Character.  The salary columns, added up (a blank part
+counting as 0).  Defaults to \code{"gross_salary_lcu"}.}
 }
 \value{
-A numeric scalar equal to the sum of \code{salary_col} across all
+A numeric scalar equal to the \code{salary_cols} added up across all
 rows of \code{retirees_dt}. Returns \code{0} if \code{retirees_dt} is
-\code{NULL}, has zero rows, or if \code{salary_col} does not exist.
+\code{NULL}, has zero rows, or holds none of the \code{salary_cols}.
 }
 \description{
 Computes the total salary removed from the wage bill due to employee exits

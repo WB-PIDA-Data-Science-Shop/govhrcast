@@ -247,7 +247,7 @@ test_that("renamed columns give the same hires", {
            c("pid", "cid", "tipo", "inicio", "fim", "bruto", "snap"))
   setnames(u$s, "gross_salary_lcu", "bruto")
   spec <- define_column_spec(personnel_id_col = "pid", contract_id_col = "cid", contract_type_col = "tipo",
-               start_date_col = "inicio", end_date_col = "fim", salary_col = "bruto",
+               start_date_col = "inicio", end_date_col = "fim", salary_cols = "bruto",
                ref_date_col = "snap", status_col = "situacao", birth_date_col = "nasc",
                gender_col = "sexo", age_col = "idade", tenure_col = "tempo")
   profile <- estimate_new_hire_profile(u$c, u$p, group_cols = "est_id", column_spec_args = spec)

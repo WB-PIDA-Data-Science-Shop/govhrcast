@@ -129,106 +129,6 @@ generate_new_contracts <- function(personnel_ids,
 }
 
 
-#' Assign Compensation to New Hires
-#'
-#' @description
-#' Merges salary scale onto new hire contracts, so new hires are paid in
-#' \code{salary_col}. Automatically detects join columns if not specified.
-#' Issues warning (not error) if some contracts cannot be matched to salary scale.
-#'
-#' @param new_contracts_dt data.table. New hire contracts
-#' @param salary_scale_dt data.table. Salary scale with join columns + salary column
-#' @param join_cols Character vector. Columns to join on. If NULL (default), uses
-#'   the columns the two tables share, other than \code{salary_col}. With none, a
-#'   one-row scale gives everyone the same pay.
-#' @param salary_col Character. The pay column, in both the scale and the
-#'   contracts. Default \code{"gross_salary_lcu"}.
-#'
-#' @return Updated new_contracts_dt with salary column
-#' @keywords internal
-assign_compensation <- function(new_contracts_dt,
-                                salary_scale_dt,
-                                join_cols = NULL,
-                                salary_col = "gross_salary_lcu") {
-
-  if (nrow(new_contracts_dt) == 0) {
-    return(new_contracts_dt)
-  }
-
-  .check_pay_column(salary_scale_dt, salary_col, "salary_scale")
-
-  # Auto-detect join columns if not specified
-  if (is.null(join_cols)) {
-    # Use intersection of column names, excluding the salary column
-    common_cols <- intersect(names(new_contracts_dt), names(salary_scale_dt))
-    join_cols <- setdiff(common_cols, salary_col)
-
-    if (length(join_cols) == 0) {
-      # No join key — only valid if salary_scale_dt is a single row (flat/universal
-      # salary). In that case broadcast the single value directly and return early.
-      if (nrow(salary_scale_dt) == 1L) {
-        new_contracts_dt[, (salary_col) := salary_scale_dt[[salary_col]]]
-        return(new_contracts_dt)
-      }
-      stop("No common columns found for joining: salary_scale has several rows (",
-           nrow(salary_scale_dt), "), so new hires cannot all get one pay. Give it one ",
-           "row, or set group_cols to the columns that tell its rows apart.", call. = FALSE)
-    }
-  }
-
-  # Validate join columns exist in both tables
-  missing_in_contracts <- setdiff(join_cols, names(new_contracts_dt))
-  missing_in_scale <- setdiff(join_cols, names(salary_scale_dt))
-
-  if (length(missing_in_contracts) > 0) {
-    stop("Join columns not found in new_contracts_dt: ",
-         paste(missing_in_contracts, collapse = ", "), call. = FALSE)
-  }
-
-  if (length(missing_in_scale) > 0) {
-    stop("Join columns not found in salary_scale_dt: ",
-         paste(missing_in_scale, collapse = ", "), call. = FALSE)
-  }
-
-  # Check for duplicate keys in salary_scale_dt to avoid cartesian join
-  if (anyDuplicated(salary_scale_dt, by = join_cols)) {
-    dup_keys <- salary_scale_dt[duplicated(salary_scale_dt, by = join_cols),
-                                join_cols, with = FALSE]
-    stop("Duplicate keys found in salary_scale_dt. This would cause a cartesian join.\n",
-         "Duplicated join key values:\n",
-         paste(utils::capture.output(print(head(unique(dup_keys), 10))), collapse = "\n"),
-         "\nPlease ensure salary_scale_dt has unique keys for: ",
-         paste(join_cols, collapse = ", "), call. = FALSE)
-  }
-
-  # Store original row count
-  n_original <- nrow(new_contracts_dt)
-
-  # Perform join
-  # Select only join_cols and salary_col from salary_scale_dt
-  scale_subset <- unique(salary_scale_dt[, c(join_cols, salary_col), with = FALSE])
-
-  # Join salary onto contracts
-  new_contracts_dt <- scale_subset[new_contracts_dt, on = join_cols]
-
-  # Check for unmatched rows and issue warning (not error)
-  if (any(is.na(new_contracts_dt[[salary_col]]))) {
-    n_unmatched <- sum(is.na(new_contracts_dt[[salary_col]]))
-    unmatched <- new_contracts_dt[is.na(get(salary_col))]
-    unmatched_vals <- unique(unmatched[, join_cols, with = FALSE])
-
-    warning("WARNING: ", n_unmatched, " out of ", n_original,
-            " contracts could not be matched to salary_scale_dt.\n",
-            "These contracts will have NA salary values.\n",
-            "Unmatched join key combinations (showing up to 10):\n",
-            paste(utils::capture.output(print(head(unmatched_vals, 10))), collapse = "\n"),
-            call. = FALSE, immediate. = TRUE)
-  }
-
-  return(new_contracts_dt)
-}
-
-
 #' Select Personnel to Remove for Downsizing
 #'
 #' @description
@@ -294,7 +194,7 @@ select_personnel_to_remove <- function(contract_dt,
     personnel_id_col = personnel_id_col,
     contract_id_col = column_spec_args$contract_id_col,
     start_date_col = start_date_col,
-    salary_col = column_spec_args$salary_col
+    salary_cols = column_spec_args$salary_cols
   )
 
   # Apply removal strategy
@@ -337,11 +237,32 @@ select_personnel_to_remove <- function(contract_dt,
 }
 
 
-# Gives new hires the state everyone else has: entry age and birth date, tenure 0,
-# gender, hire date and contract type. Personal details go only in columns the
-# personnel table has. Changes both tables in place.
+#' Give New Hires the State Everyone Else Has
+#'
+#' @description
+#' Called by `simulate_hiring()` for each batch of hires, so that from then on
+#' they age, retire and exit like everyone else. Sets entry age and birth date
+#' (from the new-hire profile), tenure 0, gender, hire date, contract type and
+#' contract tenure 0. Each detail goes only in a column the existing tables have.
+#' The hire date goes in `hire_date_col`, or, when that is `NULL`, in the
+#' dictionary's `first_employment_date`; contract tenure goes in the dictionary's
+#' `contract_tenure`. What the model does not know (e.g. education, hours) is
+#' left blank.
+#'
+#' @param new_personnel,new_contracts data.table. The hires' new rows; changed
+#'   in place.
+#' @param group_vals Named list or `NULL`. The hiring group's values, to pick
+#'   the group's rows of the new-hire profile.
+#' @param policy_params List. The hiring policy, holding `new_hire_profile` and
+#'   `new_hire_profile_overall`.
+#' @param as_of_date Date. The hire date.
+#' @param personnel_dt,contract_dt data.table. The existing tables, to see which
+#'   columns they have.
+#' @param column_spec_args Column names, from [define_column_spec()].
+#' @return `NULL`, invisibly.
+#' @keywords internal
 .set_new_hire_state <- function(new_personnel, new_contracts, group_vals, policy_params, as_of_date,
-                                personnel_dt, column_spec_args) {
+                                personnel_dt, contract_dt, column_spec_args) {
   drawn <- .draw_new_hire_profile(nrow(new_personnel), group_vals, policy_params)
   contract_type_col <- column_spec_args$contract_type_col
   gender_col        <- column_spec_args$gender_col
@@ -355,7 +276,8 @@ select_personnel_to_remove <- function(contract_dt,
   set_detail(column_spec_args$age_col, entry_age)
   set_detail(column_spec_args$birth_date_col, as_of_date - round(entry_age * 365.25))
   set_detail(column_spec_args$tenure_col, 0)
-  set_detail(column_spec_args$hire_date_col, as_of_date)
+  set_detail(column_spec_args$hire_date_col %||% "first_employment_date", as_of_date)
+  if ("contract_tenure" %in% names(contract_dt)) data.table::set(new_contracts, j = "contract_tenure", value = 0)
   if (!is.null(gender_col) && gender_col %in% names(drawn)) set_detail(gender_col, drawn[[gender_col]])
 
   if (contract_type_col %in% names(drawn)) {
@@ -395,7 +317,11 @@ select_personnel_to_remove <- function(contract_dt,
 #' @param adjustment_dt data.table. Adjustment targets with group_cols + net_change column
 #' @param policy_params List. Must contain:
 #'   \itemize{
-#'     \item salary_scale: data.table with salary information
+#'     \item salary_scale: The pay new hires start on: a data.table or
+#'       data.frame (one salary column), or \code{\link{design_salary_scale}()}'s
+#'       list.  Each part of a hire's pay comes from its own table (see
+#'       \code{.set_pay_from_scales()}).  Needed when anyone is hired; downsizing
+#'       needs none.
 #'     \item removal_strategy: Character for downsizing (default: "last_hired_first")
 #'     \item group_cols: Character vector of grouping columns (can be NULL)
 #'     \item new_hire_profile, new_hire_profile_overall: Optional. What new hires
@@ -427,10 +353,16 @@ update_state_with_adjustment <- function(contract_dt,
                                          column_spec_args = define_column_spec()) {
   personnel_id_col  <- column_spec_args$personnel_id_col
   status_col        <- column_spec_args$status_col
-  salary_col        <- column_spec_args$salary_col
 
   group_cols <- policy_params$group_cols
-  salary_scale <- policy_params$salary_scale
+  # One pay table per salary column
+  salary_scale <- if (!is.null(policy_params$salary_scale))
+    .make_salary_scales(policy_params$salary_scale, column_spec_args, "simulate_hiring: salary_scale")
+  # New hires are paid from a pay table; downsizing needs none
+  if (is.null(salary_scale) && any(adjustment_dt$net_change > 0)) {
+    stop("simulate_hiring: new hires have no pay to start on. Give the hiring policy a salary ",
+         "scale, made with design_salary_scale().", call. = FALSE)
+  }
   removal_strategy <- if (!is.null(policy_params$removal_strategy)) {
     policy_params$removal_strategy
   } else {
@@ -462,6 +394,10 @@ update_state_with_adjustment <- function(contract_dt,
           personnel_id_col = personnel_id_col,
           status_col = status_col
         )
+        # The group values make the IDs unique; as columns they belong on the
+        # contracts, so personnel keeps only the columns it already has
+        extra <- setdiff(names(group_vals), names(personnel_dt))
+        if (length(extra) > 0L) new_personnel[, (extra) := NULL]
 
         # Generate new contracts
         new_contracts <- generate_new_contracts(
@@ -471,16 +407,12 @@ update_state_with_adjustment <- function(contract_dt,
           column_spec_args = column_spec_args
         )
 
-        # Pay them from the pay table, for their group
-        new_contracts <- assign_compensation(
-          new_contracts_dt = new_contracts,
-          salary_scale_dt = salary_scale,
-          join_cols = group_cols,
-          salary_col = salary_col
-        )
+        # Pay them from the pay tables, each part from its own
+        new_contracts <- .set_pay_from_scales(new_contracts, salary_scale,
+                                              seq_len(nrow(new_contracts)), group_cols, "simulate_hiring")
 
         .set_new_hire_state(new_personnel, new_contracts, group_vals, policy_params, as_of_date,
-                            personnel_dt, column_spec_args)
+                            personnel_dt, contract_dt, column_spec_args)
 
         # Append new records to data.tables
         personnel_dt <- data.table::rbindlist(
@@ -546,18 +478,12 @@ update_state_with_adjustment <- function(contract_dt,
         column_spec_args = column_spec_args
       )
 
-      # No groups, so the pay table needs one row (or columns it shares with
-      # the new contracts)
-      if (!is.null(salary_scale) && nrow(salary_scale) > 0) {
-        new_contracts <- assign_compensation(
-          new_contracts_dt = new_contracts,
-          salary_scale_dt = salary_scale,
-          salary_col = salary_col
-        )
-      }
+      # No groups: each pay table needs one row
+      new_contracts <- .set_pay_from_scales(new_contracts, salary_scale,
+                                            seq_len(nrow(new_contracts)), group_cols, "simulate_hiring")
 
       .set_new_hire_state(new_personnel, new_contracts, NULL, policy_params, as_of_date,
-                          personnel_dt, column_spec_args)
+                          personnel_dt, contract_dt, column_spec_args)
 
       # Append to data
       personnel_dt <- data.table::rbindlist(

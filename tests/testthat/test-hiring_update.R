@@ -132,84 +132,6 @@ test_that("generate_new_contracts returns empty for empty personnel_ids", {
 })
 
 # =============================================================================
-# Test assign_compensation()
-# =============================================================================
-
-test_that("assign_compensation merges salary scale correctly", {
-  new_contracts <- data.table(
-    contract_id = paste0("C", 1:4),
-    personnel_id = paste0("P", 1:4),
-    department = c("HR", "HR", "IT", "IT"),
-    paygrade = c("G5", "G6", "G5", "G6")
-  )
-  
-  salary_scale <- data.table(
-    department = c("HR", "HR", "IT", "IT"),
-    paygrade = c("G5", "G6", "G5", "G6"),
-    gross_salary_lcu = c(50000, 60000, 55000, 65000)
-  )
-  
-  result <- assign_compensation(
-    new_contracts_dt = new_contracts,
-    salary_scale_dt = salary_scale,
-    join_cols = c("department", "paygrade")
-  )
-  
-  expect_s3_class(result, "data.table")
-  expect_true("gross_salary_lcu" %in% names(result))
-  expect_false(any(is.na(result$gross_salary_lcu)))
-  expect_equal(result[department == "HR" & paygrade == "G5", gross_salary_lcu], 50000)
-  expect_equal(result[department == "IT" & paygrade == "G6", gross_salary_lcu], 65000)
-})
-
-test_that("assign_compensation warns about unmatched rows", {
-  new_contracts <- data.table(
-    contract_id = "C1",
-    personnel_id = "P1",
-    department = "Finance"  # Not in salary scale
-  )
-  
-  salary_scale <- data.table(
-    department = c("HR", "IT"),
-    gross_salary_lcu = c(50000, 60000)
-  )
-  
-  # Should issue warning, not error
-  expect_warning(
-    result <- assign_compensation(
-      new_contracts_dt = new_contracts,
-      salary_scale_dt = salary_scale,
-      join_cols = "department"
-    ),
-    "could not be matched to salary_scale"
-  )
-  
-  # Result should have NA for unmatched salary
-  expect_true(is.na(result$gross_salary_lcu[1]))
-})
-
-test_that("assign_compensation validates join columns exist", {
-  new_contracts <- data.table(
-    contract_id = "C1",
-    personnel_id = "P1"
-  )
-  
-  salary_scale <- data.table(
-    department = "HR",
-    gross_salary_lcu = 50000
-  )
-  
-  expect_error(
-    assign_compensation(
-      new_contracts_dt = new_contracts,
-      salary_scale_dt = salary_scale,
-      join_cols = "department"
-    ),
-    "Join columns not found in new_contracts_dt"
-  )
-})
-
-# =============================================================================
 # Test select_personnel_to_remove()
 # =============================================================================
 
@@ -570,45 +492,10 @@ make_coarser_salary_scale <- function() {
   )
 }
 
-make_hire_contracts <- function(est_id = "ORG_A") {
-  data.table(
-    contract_id        = "C_NEW_1",
-    personnel_id       = "P_NEW_1",
-    start_date         = as.Date("2020-01-01"),
-    end_date           = as.Date(NA),
-    contract_type = "permanent",
-    est_id             = est_id
-  )
-}
-
-test_that("assign_compensation errors when salary_scale has duplicate join keys", {
-  # Passing an (est_id x paygrade) scale but joining only on est_id produces
-  # duplicate keys, which would otherwise silently cause a cartesian join.
-  ct <- make_hire_contracts()
-  ss <- make_finer_salary_scale()
-
-  expect_error(
-    assign_compensation(ct, ss, join_cols = "est_id"),
-    "Duplicate keys found in salary_scale_dt"
-  )
-})
-
-test_that("assign_compensation succeeds when salary_scale key matches join_cols", {
-  # Correct usage: salary_scale keyed only on est_id (one row per group)
-  ct <- make_hire_contracts()
-  ss <- make_coarser_salary_scale()
-
-  result <- assign_compensation(ct, ss, join_cols = "est_id")
-
-  expect_s3_class(result, "data.table")
-  expect_false(any(is.na(result$gross_salary_lcu)))
-  expect_equal(result$gross_salary_lcu, 12500)
-})
-
 test_that("update_state_with_adjustment does not error when salary_scale key matches group_cols", {
   # Regression: simulate_scenario overwrites hiring_policy$salary_scale with its
   # salary_scale_dt argument. When salary_scale_dt is keyed at the same
-  # granularity as group_cols (est_id only), assign_compensation must succeed.
+  # granularity as group_cols (est_id only), hires must be paid from it.
   # We test update_state_with_adjustment directly — the function where the join
   # actually happens — bypassing the full retirement pipeline for speed.
   ct <- data.table(
@@ -694,6 +581,6 @@ test_that("simulate_scenario hiring errors when salary_scale_dt is finer than gr
       hiring_policy     = hire_pol,
       column_spec_args  = define_column_spec(age_col = "age", tenure_col = "tenure_years")
     ),
-    "Duplicate keys found in salary_scale_dt"
+    "simulate_hiring: the pay table for gross_salary_lcu has several rows for the same est_id [(]e.g. ORG_A[)]"
   )
 })

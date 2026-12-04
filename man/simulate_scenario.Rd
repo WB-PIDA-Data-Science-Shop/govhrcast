@@ -29,9 +29,13 @@ simulate_scenario(
 
 \item{personnel_dt}{data.table.  Single-snapshot personnel microdata.}
 
-\item{salary_scale_dt}{data.table.  Pay table used for movement and hiring
-salary assignment.  Not modified: the pay table grown by
-\code{salary_growth_rate} is returned as \code{$salary_scale_dt}.  None of
+\item{salary_scale_dt}{Pay table used for movement and hiring salary
+assignment: a data.table or data.frame with one salary column, or
+\code{\link{design_salary_scale}()}'s result with several.  Not modified:
+the pay table grown by \code{salary_growth_rate} is returned as
+\code{$salary_scale_dt}, in the form it was given (a single table as a
+data.table, or the list of tables), so it can be passed straight to the
+next period.  None of
 the tables passed in (\code{contract_dt}, \code{personnel_dt},
 \code{salary_scale_dt}, \code{pensioner_register}) is changed; the updated
 versions are returned.}
@@ -63,7 +67,7 @@ rates (e.g. from \code{\link{estimate_retirement_hazard_rates}},
 \code{\link{movement_policy_template}}), or a status-quo hiring policy
 with \code{squorate_dt} filled in (from
 \code{\link{estimate_historical_hiring_rates}}).
-\code{simulate_horizon()} does all of this for you.  When allowances are modelled, \code{salary_col} should be base
+\code{simulate_horizon()} does all of this for you.  When allowances are modelled, \code{salary_cols} should be base
 pay, not a gross figure that already includes allowances -- see
 \code{\link{simulate_allowances}}.}
 
@@ -86,7 +90,7 @@ so allowances grow in the same year as pay.  Default \code{0}.}
 
 \item{column_spec_args}{Column names, from \code{\link{define_column_spec}()}.  Change only
 the ones that differ from the \code{govhr} defaults, e.g.
-\code{define_column_spec(salary_col = "base_salary_lcu")}.  See
+\code{define_column_spec(salary_cols = "base_salary_lcu")}.  See
 \code{\link{define_column_spec}} for the keys and defaults.  Here,
 \code{age_col} and \code{tenure_col} are the columns aged each period;
 \code{NULL} leaves that column as it is.}
@@ -137,7 +141,9 @@ this back in as next period's \code{allowance_policy} to carry the
 growth forward (\code{simulate_horizon()} does this automatically).}
 \item{hiring_policy}{\code{hiring_policy} as supplied, with any
 \code{salary_scale} you passed in it grown by
-\code{salary_growth_rate} -- pass this back in as next period's
+\code{salary_growth_rate} in every salary column, in the form it was
+given (a single table as a data.table, or the list of tables) -- pass
+this back in as next period's
 \code{hiring_policy} so new hires keep up with pay
 (\code{simulate_horizon()} does this automatically).}
 }
@@ -151,24 +157,30 @@ estimates status-quo policies from historical data.  Operations are
 applied in this order:
 \enumerate{
 \item \strong{Snapshot A} -- record \code{wage_bill_start} and \code{n_headcount_start}.
-\item \strong{Retirement} -- remove retirees; accumulate \code{pensioner_register}.
+\item \strong{Retirement} -- retirees' main contract becomes their pension row (the
+pension in the first salary column), other jobs end; accumulate
+\code{pensioner_register}.
 \item \strong{Other exits} -- resignations, dismissals, contracts not renewed.
 \item \strong{Movements} -- apply promotions and transfers.
 \item \strong{Hiring} -- fill vacancies.
-\item \strong{Aging} -- increment \code{age_col} and \code{tenure_col}.
+\item \strong{Aging} -- everyone's \code{age_col} goes up, pensioners and people who
+have left included; only staff gain \code{tenure_col}, and only contracts
+on the payroll gain \code{contract_tenure} (when the data have it).
+Before this, someone who left their job but still holds a pension gets
+the status \code{"pensioner"}.
 \item \strong{COLA} -- grow the salary table, contract salaries, a pay table passed
 to the hiring policy (by \code{salary_growth_rate}) and the allowance
 amounts (by \code{allowance_growth_rate}).
 \item \strong{Allowances} -- assign this year's grown allowance amounts to the
 contracts, after movements and hiring have settled who is in which group.
-\item \strong{Pension COLA} -- grow the pensions on the register by
-\code{pension_cola_rate}.
+\item \strong{Pension COLA} -- grow the pensions on the register, and on the
+pension rows, by \code{pension_cola_rate}.
 \item \strong{Snapshot B} -- record \code{wage_bill_end} and \code{n_headcount_end}.
 }
 }
 \details{
 \strong{Wage bill measurement}: \code{wage_bill_start} and \code{wage_bill_end}
-are computed via an internal helper that sums \code{salary_col} over the
+are computed via an internal helper that sums \code{salary_cols} over the
 contract rows on the payroll -- rows with \code{contract_type} of
 \code{"pensioner"} or \code{"inactive"} and rows with a missing salary are
 excluded, while a blank contract type counts as staff.  Unlike

@@ -4,13 +4,14 @@
 \alias{compute_non_retirement_exit_effect}
 \title{Compute Non-Retirement Exit Effect on Wage Bill}
 \usage{
-compute_non_retirement_exit_effect(exits_dt, salary_col = "gross_salary_lcu")
+compute_non_retirement_exit_effect(exits_dt, salary_cols = "gross_salary_lcu")
 }
 \arguments{
 \item{exits_dt}{data.table or \code{NULL}.  Table returned by
-\code{compute_status_quo_exits()} after the salary join.}
+\code{compute_status_quo_exits()} after the salary join: one row per
+leaver, each salary column summed over their contracts.}
 
-\item{salary_col}{Character.  Name of the salary column.  Default
+\item{salary_cols}{Character.  The salary columns, added up.  Default
 \code{"gross_salary_lcu"}.}
 }
 \value{
@@ -18,7 +19,8 @@ Numeric scalar.
 }
 \description{
 Returns the wage-bill reduction from non-retirement exits as a positive
-number (savings).  Mirrors \code{compute_exit_effect()} in
-\code{retirement_core.R}.
+number (savings): every salary column added up over everyone who left, a
+blank part counting as 0.  Mirrors \code{compute_exit_effect()} in
+\code{horizon_core.R}.
 }
 \keyword{internal}

@@ -64,7 +64,7 @@ test_that("design_exit_policy_flat validates its arguments", {
   expect_error(design_exit_policy_flat(-0.1), regexp = "between 0 and 1")
   expect_error(design_exit_policy_flat(c(0.1, 0.2)), regexp = "single number")
   expect_error(design_exit_policy_flat("0.1"), regexp = "single number")
-  expect_error(design_exit_policy_flat(0.1, exit_strategy = c("a", "b")), regexp = "exit_strategy")
+  expect_error(design_exit_policy_flat(0.1, exit_strategy = c("random", "b")), regexp = "exit_strategy")
   expect_error(design_exit_policy_flat(0.1, active_types = character(0)), regexp = "active_types")
   expect_no_error(design_exit_policy_flat(0))
 })

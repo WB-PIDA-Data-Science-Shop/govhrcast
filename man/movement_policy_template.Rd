@@ -27,7 +27,7 @@ the ones that differ from the \code{govhr} defaults, e.g.
 \code{define_column_spec(personnel_id_col = "emp_id")}.  Keys read
 here: \code{personnel_id_col}, \code{ref_date_col}, \code{start_date_col},
 \code{end_date_col}, \code{contract_type_col},
-\code{contract_id_col}, \code{salary_col}.  See
+\code{contract_id_col}, \code{salary_cols}.  See
 \code{\link{define_column_spec}} for the defaults.}
 }
 \value{

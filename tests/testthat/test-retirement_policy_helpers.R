@@ -265,7 +265,7 @@ test_that("a constructed policy retires and pays as the rule and pension say", {
 
   constructed <- design_retirement_policy_eligibility(retirement_rule_age(60), pension_rate(0.15))
   res_constructed <- simulate_retirement(contract_dt, personnel_dt, as_of_date = ref_date,
-                                         policy_params = constructed, column_spec_args = define_column_spec(salary_col = "base_salary_lcu"))
+                                         policy_params = constructed, column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"))
 
   expect_equal(res_constructed$summary$n_retired, 1L)
   expect_equal(res_constructed$retirees_dt$pension, 750)
@@ -304,7 +304,7 @@ test_that("design_retirement_policy_mandatory works end-to-end through simulate_
   res <- simulate_horizon(
     contract_dt = contract_panel, personnel_dt = personnel_panel, salary_scale_dt = salary_scale,
     n_periods = 1, retirement_policy = policy,
-    column_spec_args = define_column_spec(salary_col = "base_salary_lcu"),
+    column_spec_args = define_column_spec(salary_cols = "base_salary_lcu"),
     baseline_date = snap2, seed = 1
   )
 

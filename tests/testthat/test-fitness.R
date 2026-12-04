@@ -91,7 +91,7 @@ test_that("a 5-year status-quo projection on the bundled data runs within 10 sec
     allowance_policy = design_allowance_policy_status_quo(
       bra_hrmis_allowance, hc, group_cols = "est_id", baseline_date = start),
     salary_growth_rate = 0.05,
-    column_spec_args   = define_column_spec(salary_col = "base_salary_lcu"),
+    column_spec_args   = define_column_spec(salary_cols = "base_salary_lcu"),
     seed = 1L
   ))))[["elapsed"]]
   expect_lt(elapsed, 10)

@@ -88,7 +88,7 @@ NULL
 #'   \code{define_column_spec(personnel_id_col = "emp_id")}.  Keys read
 #'   here: \code{personnel_id_col}, \code{ref_date_col}, \code{start_date_col},
 #'   \code{end_date_col}, \code{contract_type_col},
-#'   \code{contract_id_col}, \code{salary_col}.  See
+#'   \code{contract_id_col}, \code{salary_cols}.  See
 #'   \code{\link{define_column_spec}} for the defaults.
 #'
 #' @return A data.table with one row per observed move and columns:
@@ -147,7 +147,7 @@ movement_policy_template <- function(contract_dt,
   }
 
   .needed  <- c(cols$ref_date_col, cols$personnel_id_col, group_cols,
-                cols$contract_id_col, cols$salary_col,
+                cols$contract_id_col, cols$salary_cols,
                 cols$start_date_col, cols$end_date_col, cols$contract_type_col)
   .missing <- setdiff(.needed, names(contract_dt))
   if (length(.missing) > 0L) {

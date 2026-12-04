@@ -18,7 +18,7 @@ simulate_exits(
 \strong{govhr} harmonized format.
 
 At a minimum, this table must contain the columns identified by
-\code{personnel_id_col}, \code{end_date_col}, \code{contract_type_col}, and \code{salary_col}
+\code{personnel_id_col}, \code{end_date_col}, \code{contract_type_col}, and \code{salary_cols}
 in \code{column_spec_args}.
 
 This table should be a single-period snapshot. When called through
@@ -64,7 +64,7 @@ fields are recognised:\tabular{ll}{
    Parameter \tab Description \cr
    \code{exit_rate} \tab Scalar attrition rate applied when \code{policy_table = NULL}, or as the fallback rate for groups absent from \code{policy_table} \cr
    \code{exit_multiplier} \tab Scales the resolved exit rate in either mode (default \code{1}, no change). An \code{exit_multiplier} column in \code{policy_table} overrides it per group \cr
-   \code{exit_strategy} \tab \code{"random"} or a numeric column name in \code{contract_dt} to rank employees for exit selection \cr
+   \code{exit_strategy} \tab \code{"random"}, or one or more numeric column names in \code{contract_dt}, added up, to rank employees for exit selection \cr
    \code{active_types} \tab Contract type values in \code{contract_type_col} treated as eligible for exit. Must match actual \code{contract_type} values, not \code{employment_status} values. Default \code{c("permanent", "fixed-term", "short-term")} — the non-terminal \code{contract_type} values per the \code{govhr} harmonized dictionary \cr
 }}
 
@@ -74,7 +74,7 @@ projection period. Used to stamp exit dates onto closed contracts.}
 \item{column_spec_args}{What your columns are called, from \code{\link[=define_column_spec]{define_column_spec()}},
 so the function can read your data as it is. Change only the names that
 differ from the \strong{govhr} harmonized defaults; for example
-\code{define_column_spec(personnel_id_col = "pid", salary_col = "bruto")}.
+\code{define_column_spec(personnel_id_col = "pid", salary_cols = "bruto")}.
 Your names are used
 throughout, so the returned tables keep them, and you write the same names
 in \code{group_cols}, \code{policy_table} and \code{exit_strategy}. The same spec can be
@@ -86,8 +86,9 @@ Keys used here (default in brackets):
 \item \code{contract_type_col} (\code{"contract_type"}): only types in \code{active_types}, or
 a blank type (which is missing data), can exit; their contracts become
 \code{"inactive"}.
-\item \code{salary_col} (\code{"gross_salary_lcu"}): pay column, added up per person to
-give the savings from exits.
+\item \code{salary_cols} (\code{"gross_salary_lcu"}): pay column or columns, every one
+added up per person (a blank part counting as 0) to give the savings from
+exits.
 \item \code{end_date_col} (\code{"end_date"}): contract end date. Exiting employees'
 contracts get \code{as_of_date}.
 \item \code{status_col} (\code{"employment_status"}): set to \code{"inactive"} for employees
@@ -119,7 +120,8 @@ simulation period are marked as inactive.
 
 A \code{data.table} containing one row for every employee who exits during
 the current simulation period, including their salary at the time of
-exit. Returns an empty \code{data.table} when no exits occur.
+exit: each salary column in \code{salary_cols}, summed over the contracts
+they leave. Returns an empty \code{data.table} when no exits occur.
 }
 }
 \description{
@@ -207,12 +209,16 @@ determined. Two options are supported:
 \itemize{
 \item \code{"random"} — employees are drawn uniformly at random from the
 eligible pool (default).
-\item Any numeric column name present in \code{contract_dt} — employees are
-ranked in ascending order of that column and the lowest-ranked exit
+\item One or more numeric column names present in \code{contract_dt} — employees
+are ranked in ascending order of that column and the lowest-ranked exit
 first. For example, \code{"gross_salary_lcu"} exits the lowest-paid
 first; \code{"age"} exits the youngest first; \code{"personnel_tenure"} exits
-the least tenured first. An unrecognised column name silently falls
-back to \code{"random"}.
+the least tenured first. Several names are added up on each contract,
+a blank counting as 0: with pay in parts,
+\code{c("base_salary_lcu", "seniority_lcu")} exits the lowest total pay
+first. Someone with several contracts is ranked by their largest, and
+someone with no value on any contract exits first. A name that is not
+a column of \code{contract_dt} stops with an error naming it.
 }
 }
 

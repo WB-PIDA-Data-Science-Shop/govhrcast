@@ -28,7 +28,7 @@ groups        <- c("est_id", "paygrade")  # establishment x pay grade
 pensioners <- bra_hrmis_personnel[ref_date == baseline_date &
                                     employment_status %in% "pensioner", personnel_id]
 
-salary_scale_dt <- prepare_salary_scale(
+salary_scale_dt <- estimate_baseline_salary_scale(
   bra_hrmis_contract[!personnel_id %in% pensioners],
   baseline_date, groups, mean, na.rm = TRUE
 )

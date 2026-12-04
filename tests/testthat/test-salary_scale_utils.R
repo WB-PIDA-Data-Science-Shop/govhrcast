@@ -149,3 +149,74 @@ test_that("an unnamed length-1 adjustment is still treated as a uniform scalar",
   result <- apply_salary_scale_adjustment(sc, adjustment = 1.05)
   expect_equal(result$gross_salary_lcu, sc$gross_salary_lcu * 1.05)
 })
+
+# =============================================================================
+# design_salary_scale(): one pay table per salary column
+# =============================================================================
+
+two_cols     <- define_column_spec(salary_cols = c("base_salary_lcu", "seniority_lcu"))
+grade_scale  <- data.table(paygrade = c("G1", "G2"), base_salary_lcu = c(100, 200))
+tenure_scale <- data.table(tenure_yr_int = 0:1, seniority_lcu = c(0, 15))
+
+test_that("design_salary_scale gives one pay table per salary column, each keyed its own way", {
+  scales <- design_salary_scale(seniority_lcu = tenure_scale, base_salary_lcu = grade_scale,
+                                column_spec_args = two_cols)
+  expect_named(scales, c("base_salary_lcu", "seniority_lcu"))   # in salary_cols order
+  expect_identical(scales$base_salary_lcu, grade_scale)
+  expect_identical(scales$seniority_lcu, tenure_scale)
+})
+
+test_that("design_salary_scale stops when a salary column has no pay table, naming it", {
+  expect_error(design_salary_scale(base_salary_lcu = grade_scale, column_spec_args = two_cols),
+               "no pay table for seniority_lcu")
+})
+
+test_that("design_salary_scale stops on a pay table for a column not in salary_cols, naming it", {
+  expect_error(design_salary_scale(base_salary_lcu = grade_scale, seniority_lcu = tenure_scale,
+                                   overtime_lcu = tenure_scale, column_spec_args = two_cols),
+               "overtime_lcu is not in salary_cols")
+})
+
+test_that("design_salary_scale stops on a pay table given without its column's name", {
+  expect_error(design_salary_scale(grade_scale, seniority_lcu = tenure_scale,
+                                   column_spec_args = two_cols),
+               "give each pay table as name = table")
+})
+
+test_that("design_salary_scale stops on a pay table given twice, naming it", {
+  expect_error(design_salary_scale(base_salary_lcu = grade_scale, base_salary_lcu = grade_scale,
+                                   seniority_lcu = tenure_scale, column_spec_args = two_cols),
+               "'base_salary_lcu' is given twice")
+})
+
+test_that("design_salary_scale stops on a pay table without its column, or with text pay", {
+  expect_error(design_salary_scale(base_salary_lcu = grade_scale,
+                                   seniority_lcu = data.table(tenure_yr_int = 0:1, pay = 1),
+                                   column_spec_args = two_cols),
+               "pay table for seniority_lcu must have a column named 'seniority_lcu'")
+  expect_error(design_salary_scale(base_salary_lcu = copy(grade_scale)[, base_salary_lcu := as.character(base_salary_lcu)],
+                                   seniority_lcu = tenure_scale, column_spec_args = two_cols),
+               "column 'base_salary_lcu' must be numeric")
+})
+
+test_that("design_salary_scale stops when a pay table lists a group twice, naming it", {
+  expect_error(design_salary_scale(base_salary_lcu = grade_scale,
+                                   seniority_lcu = data.table(tenure_yr_int = c(0L, 0L), seniority_lcu = c(0, 15)),
+                                   column_spec_args = two_cols),
+               "more than one row for the same tenure_yr_int.*0")
+})
+
+test_that("design_salary_scale takes a data.frame pay table, returns a data.table, and leaves the caller's alone", {
+  grade_df <- as.data.frame(grade_scale)
+  scales <- design_salary_scale(base_salary_lcu = grade_df, seniority_lcu = tenure_scale,
+                                column_spec_args = two_cols)
+  expect_true(is.data.table(scales$base_salary_lcu))
+  expect_equal(scales$base_salary_lcu, grade_scale)
+  expect_false(is.data.table(grade_df))
+})
+
+test_that("design_salary_scale stops on a pay table that is not a table, naming it", {
+  expect_error(design_salary_scale(base_salary_lcu = grade_scale, seniority_lcu = 15,
+                                   column_spec_args = two_cols),
+               "pay table for seniority_lcu must be a data.table or data.frame")
+})

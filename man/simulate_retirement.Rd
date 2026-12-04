@@ -60,11 +60,14 @@ The returned tables keep your names. Keys used here (default in brackets):
 \item \code{ref_date_col} (\code{"ref_date"}): the snapshot date of a panel.
 \item \code{start_date_col}, \code{end_date_col} (\code{"start_date"}, \code{"end_date"}): which
 contracts are active; retiring contracts end on \code{as_of_date}.
-\item \code{salary_col} (\code{"gross_salary_lcu"}): pay. Picks each retiree's main
-contract, is what pay-based pensions are worked out from, and is set to
-0 on the contracts that close.
-\item \code{contract_type_col} (\code{"contract_type"}): closing contracts become
-\code{"pensioner"}; \code{active_types} in the policy reads it.
+\item \code{salary_cols} (\code{"gross_salary_lcu"}): pay, one column or several added
+up. Picks each retiree's main contract and is what pay-based pensions are
+worked out from. On the pension row the first column holds the pension
+and the others are blank; other jobs that end keep their pay. Returned as
+decimals, so a pension is never cut to a whole number.
+\item \code{contract_type_col} (\code{"contract_type"}): the main contract becomes
+\code{"pensioner"}, other jobs \code{"inactive"}; \code{active_types} in the policy
+reads it.
 \item \code{status_col} (\code{"employment_status"}): set to \code{"pensioner"} for retirees.
 \item \code{age_col}, \code{tenure_col} (\code{"age"}, \code{"personnel_tenure"}): age and years of
 service, read when the policy uses them.
@@ -78,7 +81,7 @@ retired, total and average pension, average age and tenure.
 \item \code{contract_dt}: the contracts, with the retirees' contracts closed.
 \item \code{personnel_dt}: the people, with retirees marked \code{"pensioner"}.
 \item \code{retirees_dt}: one row per retiree, with their main contract's columns,
-\code{salary_col} (their pay on all their contracts added up: what the pension
+\code{salary_cols} (their pay on all their contracts added up: what the pension
 is worked out from, and what leaves the wage bill), \code{age},
 \code{tenure_years}, the pension parameters applied to them, and \code{pension}.
 No rows when nobody retires.
@@ -92,8 +95,11 @@ pensions, and takes them off the payroll. It:
 \item When the data hold several snapshots, keeps the one nearest \code{as_of_date}
 (but not after it).
 \item Picks who retires, with \code{\link[=select_retirees]{select_retirees()}}.
-\item Works out each retiree's pension, with \code{\link[=compute_pension]{compute_pension()}}.
-\item Closes the retirees' contracts and marks them as pensioners.
+\item Works out each retiree's pension, with \code{\link[=compute_pension]{compute_pension()}}, from their
+total pay: every salary column on every contract they hold, added up.
+\item Turns each retiree's main contract into their pension row (the pension in
+the first salary column, the others blank), ends any other job they hold,
+and marks them as pensioners.
 \item Summarises the year's retirements.
 }
 

@@ -82,12 +82,16 @@
 #'
 #' * `"random"` — employees are drawn uniformly at random from the
 #'   eligible pool (default).
-#' * Any numeric column name present in `contract_dt` — employees are
-#'   ranked in ascending order of that column and the lowest-ranked exit
+#' * One or more numeric column names present in `contract_dt` — employees
+#'   are ranked in ascending order of that column and the lowest-ranked exit
 #'   first. For example, `"gross_salary_lcu"` exits the lowest-paid
 #'   first; `"age"` exits the youngest first; `"personnel_tenure"` exits
-#'   the least tenured first. An unrecognised column name silently falls
-#'   back to `"random"`.
+#'   the least tenured first. Several names are added up on each contract,
+#'   a blank counting as 0: with pay in parts,
+#'   `c("base_salary_lcu", "seniority_lcu")` exits the lowest total pay
+#'   first. Someone with several contracts is ranked by their largest, and
+#'   someone with no value on any contract exits first. A name that is not
+#'   a column of `contract_dt` stops with an error naming it.
 #'
 #' ## Interaction with retirement
 #'
@@ -131,7 +135,7 @@
 #' |:----------|:------------|
 #' | `exit_rate` | Scalar attrition rate applied when `policy_table = NULL`, or as the fallback rate for groups absent from `policy_table` |
 #' | `exit_multiplier` | Scales the resolved exit rate in either mode (default `1`, no change). An `exit_multiplier` column in `policy_table` overrides it per group |
-#' | `exit_strategy` | `"random"` or a numeric column name in `contract_dt` to rank employees for exit selection |
+#' | `exit_strategy` | `"random"`, or one or more numeric column names in `contract_dt`, added up, to rank employees for exit selection |
 #' | `active_types` | Contract type values in `contract_type_col` treated as eligible for exit. Must match actual `contract_type` values, not `employment_status` values. Default `c("permanent", "fixed-term", "short-term")` — the non-terminal `contract_type` values per the `govhr` harmonized dictionary |
 #'
 #' @param contract_dt A `data.table` (or object coercible to a
@@ -139,7 +143,7 @@
 #' **govhr** harmonized format.
 #'
 #' At a minimum, this table must contain the columns identified by
-#' `personnel_id_col`, `end_date_col`, `contract_type_col`, and `salary_col`
+#' `personnel_id_col`, `end_date_col`, `contract_type_col`, and `salary_cols`
 #' in `column_spec_args`.
 #'
 #' This table should be a single-period snapshot. When called through
@@ -159,7 +163,7 @@
 #' @param column_spec_args What your columns are called, from [define_column_spec()],
 #' so the function can read your data as it is. Change only the names that
 #' differ from the **govhr** harmonized defaults; for example
-#' `define_column_spec(personnel_id_col = "pid", salary_col = "bruto")`.
+#' `define_column_spec(personnel_id_col = "pid", salary_cols = "bruto")`.
 #' Your names are used 
 #' throughout, so the returned tables keep them, and you write the same names
 #' in `group_cols`, `policy_table` and `exit_strategy`. The same spec can be
@@ -171,8 +175,9 @@
 #' * `contract_type_col` (`"contract_type"`): only types in `active_types`, or
 #'   a blank type (which is missing data), can exit; their contracts become
 #'   `"inactive"`.
-#' * `salary_col` (`"gross_salary_lcu"`): pay column, added up per person to
-#'   give the savings from exits.
+#' * `salary_cols` (`"gross_salary_lcu"`): pay column or columns, every one
+#'   added up per person (a blank part counting as 0) to give the savings from
+#'   exits.
 #' * `end_date_col` (`"end_date"`): contract end date. Exiting employees'
 #'   contracts get `as_of_date`.
 #' * `status_col` (`"employment_status"`): set to `"inactive"` for employees
@@ -206,7 +211,8 @@
 #'
 #'   A `data.table` containing one row for every employee who exits during
 #'   the current simulation period, including their salary at the time of
-#'   exit. Returns an empty `data.table` when no exits occur.
+#'   exit: each salary column in `salary_cols`, summed over the contracts
+#'   they leave. Returns an empty `data.table` when no exits occur.
 #'
 #' @examples
 #' \dontrun{
@@ -311,12 +317,12 @@ simulate_exits <- function(contract_dt,
   .check_column_spec(column_spec_args)
   cols <- column_spec_args
   .check_spec_columns(contract_dt, personnel_dt, cols, required = list(
-    contract_dt  = c("personnel_id_col", "contract_type_col", "salary_col", "end_date_col"),
+    contract_dt  = c("personnel_id_col", "contract_type_col", "salary_cols", "end_date_col"),
     personnel_dt = c("personnel_id_col", "status_col")
   ))
   personnel_id_col  <- cols$personnel_id_col
   contract_type_col <- cols$contract_type_col
-  salary_col        <- cols$salary_col
+  salary_col        <- cols$salary_cols
 
   if (!data.table::is.data.table(contract_dt))
     contract_dt <- data.table::as.data.table(contract_dt)
@@ -340,6 +346,13 @@ simulate_exits <- function(contract_dt,
   has_exit_rate    <- !is.null(policy_params$defaults$exit_rate) &&
                        is.numeric(policy_params$defaults$exit_rate) &&
                        length(policy_params$defaults$exit_rate) == 1L
+
+  # A column to rank by must be in the data: a misspelt name would otherwise
+  # rank nobody and fall back to random exits
+  absent <- setdiff(exit_strategy, c("random", names(contract_dt)))
+  if (length(absent) > 0L)
+    stop("simulate_exits: exit_strategy names ", paste(absent, collapse = ", "),
+         ", which the contract data does not have.", call. = FALSE)
 
   if (has_group_cols && !has_policy_table)
     stop(
@@ -378,16 +391,16 @@ simulate_exits <- function(contract_dt,
 
   # Attach salary at exit for savings computation
   if (!is.null(exits_dt) && nrow(exits_dt) > 0L) {
-    # Sum ALL active contract salaries per exiting person.
-    # A person with two simultaneous contracts costs both salaries;
+    # Sum ALL active contract salaries per exiting person, each salary column
+    # on its own. A person with two simultaneous contracts costs both salaries;
     salary_at_exit <- contract_dt[
       get(personnel_id_col) %in% exits_dt[[personnel_id_col]] &
         get(contract_type_col) %in% active_types,
-      .(total_sal = sum(get(salary_col), na.rm = TRUE)),
-      by = c(personnel_id_col)
+      lapply(.SD, sum, na.rm = TRUE),
+      by = c(personnel_id_col),
+      .SDcols = salary_col
     ]
     exits_dt <- salary_at_exit[exits_dt, on = personnel_id_col]
-    data.table::setnames(exits_dt, "total_sal", salary_col)
   }
 
   n_exits      <- if (!is.null(exits_dt)) nrow(exits_dt) else 0L

@@ -15,6 +15,7 @@ simulate_horizon(
   movement_policy = NULL,
   hiring_policy = NULL,
   allowance_policy = NULL,
+  allowance_dt = NULL,
   salary_growth_rate = 0,
   pension_cola_rate = salary_growth_rate,
   allowance_growth_rate = 0,
@@ -33,12 +34,20 @@ of several \code{ref_date} snapshots (see \emph{Data requirements}).}
 harmonized format: one row per person per snapshot, covering the same
 snapshots as \code{contract_dt}.}
 
-\item{salary_scale_dt}{data.table.  Pay table: one row per group, the
-group columns plus a numeric column with the same name as
-\code{salary_col}.  Used to set the pay of new hires, and of movers
-when a movement policy uses \code{salary_update_rule = "scale"}.  Must
-include every group column used by \code{movement_policy} and
-\code{hiring_policy}.  Grows each year by \code{salary_growth_rate}.}
+\item{salary_scale_dt}{Pay table: one row per group, some or all of the
+group columns plus a numeric column with the same name as the salary
+column.  Used to set the pay of new hires, and of movers when a movement
+policy uses \code{salary_update_rule = "scale"}.  A table is read on the
+group columns of \code{movement_policy} (for movers) or
+\code{hiring_policy} (for hires) that it holds; its other columns are
+ignored, and one holding none of them must have one row.  For hiring it is
+averaged down to the hiring groups, unless the hiring policy brings its own
+\code{salary_scale}.  A move to a group a table has no row for is dropped.
+Grows each year by \code{salary_growth_rate}.  With one salary column,
+pass the table itself (a data.table or data.frame).  With several
+(\code{salary_cols} in \code{column_spec_args}), each has its own table,
+keyed its own way: put them together with
+\code{\link{design_salary_scale}()}.  Never used for pensioners.}
 
 \item{n_periods}{Integer.  Number of years to project.}
 
@@ -51,7 +60,7 @@ The default is the status quo:
 \code{design_retirement_policy_status_quo(pension = pension_db(accrual_rate = 0.02, max_years = 35, replacement_cap = 0.80))}.
 Staff retire at the rates observed in the panel for their age, and ages
 above the oldest age with a rate take that age's rate.  They get a
-defined-benefit pension of 2\% of \code{salary_col} (on all their contracts) per year of
+defined-benefit pension of 2\% of \code{salary_cols} (on all their contracts) per year of
 service, counting at most 35 years and paying at most 80\% of salary.
 There is no mandatory retirement age -- use
 \code{\link{design_retirement_policy_mandatory}()} to add one.  Needs at
@@ -93,8 +102,9 @@ differently),
 left) or \code{\link{design_hiring_policy_stock}} (hire or downsize
 towards target headcounts).  See \code{\link{hiring_policy_helpers}}.
 New hires are paid from \code{salary_scale_dt} unless the policy
-supplies its own \code{salary_scale}.  Default \code{NULL}: nobody is
-hired.}
+supplies its own \code{salary_scale}, which is checked when the run
+starts and grows every year with \code{salary_growth_rate}.  Default
+\code{NULL}: nobody is hired.}
 
 \item{allowance_policy}{List or \code{NULL}.  Allowances paid on top of
 salaries, per allowance type.  Build it with
@@ -105,12 +115,26 @@ starting snapshot) or \code{\link{design_allowance_policy_adjustment}}
 \code{\link{allowance_policy_helpers}}.  Default \code{NULL}: allowances
 are not modelled.
 
-\strong{When allowances are modelled, \code{salary_col} should be base
+\strong{When allowances are modelled, \code{salary_cols} should be base
 pay} (e.g. \code{"base_salary_lcu"}), not a gross salary that already
 includes allowances -- otherwise allowances are counted twice.  See
-\code{\link{simulate_allowances}}.  The allowance ledger is returned in
-\code{$allowance_dt} but is not accepted as an input; to chain several
-runs, combine their ledgers with \code{data.table::rbindlist()}.}
+\code{\link{simulate_allowances}}.  The simulated allowances come back in
+\code{$allowance_dt}; to chain several runs, combine those tables with
+\code{data.table::rbindlist()}.}
+
+\item{allowance_dt}{data.table or \code{NULL}.  Your allowance history, as
+govhr's allowance module holds it (e.g. \code{bra_hrmis_allowance}): one row
+per contract, allowance type and snapshot, with the person and contract ID
+columns, \code{allowance_type} and \code{allowance_lcu} (and the snapshot
+date in \code{ref_date_col}).  It does not change the simulation: its rows up
+to \code{baseline_date} are only put in front of the simulated years in
+\code{$allowance_dt}, so history and projection come back as one table, the
+way \code{$contract_dt} does.  Checked before any work starts.  Default
+\code{NULL}: \code{$allowance_dt} holds the simulated years only.
+
+This is not the same layout as \code{simulate_scenario()}'s
+\code{allowance_dt}, which is the running ledger (\code{amount},
+\code{period_date}) one year hands to the next.}
 
 \item{salary_growth_rate}{Number, or one number per year (a vector of
 length \code{n_periods}).  Annual salary inflation applied to salaries
@@ -137,7 +161,7 @@ separate choice, which marks a run as the scenario others are compared with.}
 \code{\link{define_column_spec}()}.  The default reads the \code{govhr}
 harmonized names, so harmonized data need nothing here.  Change only the
 ones that differ, e.g.
-\code{define_column_spec(salary_col = "base_salary_lcu")}.}
+\code{define_column_spec(salary_cols = "base_salary_lcu")}.}
 
 \item{output_control_args}{How to label this run and what to return, from
 \code{\link{define_output_control}()}.  The default leaves the run unlabelled
@@ -208,11 +232,41 @@ projected year, dated in \code{ref_date_col} at the end of that year
 (\code{baseline_date} plus 1 year, plus 2 years, ...).  A table without
 \code{ref_date_col} comes back dated \code{baseline_date}.  Rows up to
 \code{baseline_date} are unchanged, so the result can go through the
-same analysis as the input.  Only when \code{return_microdata = TRUE}.
-Also person-level data.}
-\item{\code{$allowance_dt}}{Allowance ledger: one row per contract x
-allowance type x year.  Only when \code{return_microdata = TRUE}
-and allowances are modelled.}
+same analysis as the input.  Every projected year holds the staff and
+the pensioners (old and new, with their pension in the salary columns).
+People who have left drop out from the year they leave, as they do in
+govhr data: no projected row is typed \code{"inactive"}, by contract
+type or by status (a new retiree's other jobs drop out too).  The
+summary still counts them.  Only when \code{return_microdata = TRUE}.
+Also person-level data.  In the projected years the pay columns follow govhr's dictionary, so
+the result reads like the history (e.g. in govhrapp):
+\itemize{
+\item the salary columns as simulated;
+\item \code{allowance_lcu}: that contract's simulated allowances that
+year, all types added up; blank with no allowance policy or no
+allowance;
+\item gross pay (\code{gross_col} in \code{column_spec_args}): the
+salary columns plus those allowances, a blank part counting 0, for
+staff and pensioners alike; on a pension row it is the pension;
+\item \code{base_salary_lcu} and \code{net_salary_lcu}, when they are
+not salary columns: blank, since they are not simulated.
+}
+These three keep their dictionary names whatever \code{column_spec_args}
+says; only gross pay can be renamed.  So do two more dictionary
+columns, when your data have them: \code{contract_tenure} grows a year
+each year on contracts on the payroll (0 for a hire's contract), and
+\code{first_employment_date} is a hire's hire date (unless
+\code{hire_date_col} names another column).  Personnel rows of new hires
+have only the columns your personnel table has, and what the model does
+not know about hires (e.g. education, hours, occupation) is blank.}
+\item{\code{$allowance_dt}}{Allowances as govhr's allowance module holds
+them: your \code{allowance_dt} history up to \code{baseline_date}, then
+one row per contract, allowance type and projected year, with the
+person and contract IDs, \code{allowance_type}, \code{allowance_lcu} and
+the date in \code{ref_date_col}, the same date as that year's
+\code{$contract_dt} snapshot, so the two join.  Only when
+\code{return_microdata = TRUE}; \code{NULL} when there is neither an
+allowance policy nor an allowance history.}
 }
 }
 \description{
@@ -299,7 +353,10 @@ tenure column is filled in.
 
 \enumerate{
 \item \strong{Retirement} -- eligible staff retire; their pensions are
-recorded in \code{$pensioner_register}.
+recorded in \code{$pensioner_register}.  A pension is based on total
+pay: every salary column on every contract the person holds.  Their main
+contract becomes their pension row, with the pension in the first salary
+column; any other job ends.
 \item \strong{Other exits} -- resignations, dismissals and contracts
 not renewed.
 \item \strong{Promotions / transfers} -- staff move between groups
@@ -308,12 +365,18 @@ not renewed.
 median entry age and most common contract type among recent hires in their
 group, and a gender drawn from the group's shares among recent hires, so
 from then on they age, retire and exit like everyone else (see
-\code{\link{estimate_new_hire_profile}}).
+\code{\link{estimate_new_hire_profile}}).  Their hire date goes in
+\code{hire_date_col}, or in \code{first_employment_date} when you name
+no such column, and their contract tenure starts at 0.  What the model
+does not know about them (e.g. education, hours, occupation) is blank.
 \item \strong{Allowances} -- allowance amounts are assigned to every
 active contract.
-\item \strong{Aging} -- age and tenure increase by one year.
-\item \strong{Inflation} -- salaries, the pay scale, pensions and
-allowance amounts grow by their growth rates.
+\item \strong{Aging} -- everyone ages a year, pensioners and people who
+have left included; staff also gain a year of tenure, and their
+contracts a year of contract tenure.
+\item \strong{Inflation} -- salaries, the pay scale, pensions (on the
+register and on the pension rows) and allowance amounts grow by their
+growth rates.
 }
 The order matters: people who retire or leave are not available to be
 promoted, and hiring sees the vacancies created earlier in the year.
@@ -322,7 +385,7 @@ promoted, and hiring sees the vacancies created earlier in the year.
 \subsection{How the wage bill is measured}{
 
 \code{wage_bill_start}/\code{wage_bill_end} are the sum of
-\code{salary_col} over contracts that are not \code{"pensioner"} or
+\code{salary_cols} over contracts that are not \code{"pensioner"} or
 \code{"inactive"} and have a salary.  Pension costs are \emph{never}
 included -- they are tracked separately in \code{$pensioner_register}.
 }
@@ -333,10 +396,13 @@ included -- they are tracked separately in \code{$pensioner_register}.
 \item \strong{Pensioner:} a contract row is a pension if its
 \code{contract_type} is \code{"pensioner"} or the person's
 \code{employment_status} is \code{"pensioner"}.  The amount in
-\code{salary_col} is the pension, and several rows add up.  A pensioner
+\code{salary_cols} is the pension, and several rows add up.  A pensioner
 with no amount stays on the register with a blank, and you get a message
 giving the count.  Every other row is staff, so someone with a pension
-and a working contract is on the register and on the payroll.
+and a working contract is on the register and on the payroll.  Pension
+rows stay in the tables every year, typed \code{"pensioner"}, and
+someone with a pension and nothing on the payroll gets the status
+\code{"pensioner"}, so they are never counted as staff.
 \item \strong{Blank \code{contract_type}:} this is missing data.  The row
 counts as staff if the person's status is \code{"active"}, and is off the
 payroll otherwise.
@@ -347,7 +413,10 @@ microdata until then.
 }
 
 People who retire get the status \code{"pensioner"}; people who exit or are let
-go by downsizing get the status and contract type \code{"inactive"}.
+go by downsizing get the status and contract type \code{"inactive"} (or the
+status \code{"pensioner"} if they still hold a pension).  The simulation
+carries them on, but the returned microdata leave them out, as your history
+does (see Value).
 Modelled allowances are reported separately as
 \code{allowance_cost_start}/\code{allowance_cost_end}, and
 \code{total_wage_bill_start}/\code{total_wage_bill_end} is salaries plus
@@ -403,7 +472,7 @@ status_quo <- simulate_horizon(
     bra_hrmis_allowance, hist_c, group_cols = "est_id", baseline_date = sim_start
   ),
   salary_growth_rate  = 0.03,
-  column_spec_args    = define_column_spec(salary_col = "base_salary_lcu"),
+  column_spec_args    = define_column_spec(salary_cols = "base_salary_lcu"),
   output_control_args = define_output_control(scenario_name = "Status quo",
                                               is_baseline = TRUE),
   seed = 1L
@@ -426,7 +495,7 @@ reform <- simulate_horizon(
   hiring_policy     = design_hiring_policy_flow(replacement_rate = 0.5,
                                                group_cols = "est_id"),
   salary_growth_rate  = 0.03,
-  column_spec_args    = define_column_spec(salary_col = "base_salary_lcu"),
+  column_spec_args    = define_column_spec(salary_cols = "base_salary_lcu"),
   output_control_args = define_output_control(
     scenario_name = "Retire at 65, replace half"
   ),

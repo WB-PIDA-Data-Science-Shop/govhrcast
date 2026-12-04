@@ -4,15 +4,15 @@
 \alias{compute_db_pension}
 \title{Compute Defined-Benefit (DB) Pension}
 \usage{
-compute_db_pension(dt, salary_col = "gross_salary_lcu")
+compute_db_pension(dt, salary_cols = "gross_salary_lcu")
 }
 \arguments{
 \item{dt}{data.table.  Retiree subset (\code{pension_type == "db"}).
 Required columns: \code{accrual_rate} (numeric), \code{tenure_years}
-(numeric) and the pay column.  Optional: \code{max_years} (numeric or
+(numeric) and the pay columns.  Optional: \code{max_years} (numeric or
 \code{NA}), \code{replacement_cap} (numeric or \code{NA}).}
 
-\item{salary_col}{Character.  The pay column.  Default
+\item{salary_cols}{Character.  The pay columns, added up.  Default
 \code{"gross_salary_lcu"}.}
 }
 \value{
@@ -32,7 +32,7 @@ where:
 \item \eqn{\alpha_i} = \code{accrual_rate} (e.g. 0.02 = 2\% per year),
 \item \eqn{s_i} = \code{tenure_years},
 \item \eqn{S^{\max}} = \code{max_years} (\code{NA} = uncapped),
-\item \eqn{w_i} = wage from the pay column,
+\item \eqn{w_i} = wage: the pay columns added up, a blank part counting 0,
 \item \eqn{c_i} = \code{replacement_cap} (\code{NA} = uncapped).
 }
 \code{pmax(pension, 0)} is applied to prevent negative pensions from

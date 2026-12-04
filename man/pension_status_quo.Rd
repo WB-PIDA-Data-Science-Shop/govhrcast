@@ -30,7 +30,7 @@ A pension list (\code{group_cols}, \code{policy_table} with one
 Builds the pension half of a retirement policy that pays new retirees what
 people who retired in the past were paid, as a share of their last salary:
 the median replacement rate measured by \code{\link[=estimate_replacement_rates]{estimate_replacement_rates()}}. Each
-retiree's pension is that rate times their pay (the run's \code{salary_col}), as
+retiree's pension is that rate times their pay (the run's \code{salary_cols}), as
 in \code{\link[=pension_rate]{pension_rate()}}.
 
 It works with any of the three kinds of policy:

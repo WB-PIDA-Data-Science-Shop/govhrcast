@@ -26,7 +26,7 @@ time-in-grade calculation.
 
 Must contain at least the columns identified by \code{personnel_id_col},
 \code{contract_id_col}, \code{start_date_col}, \code{end_date_col},
-\code{contract_type_col}, and \code{salary_col} in \code{column_spec_args}.}
+\code{contract_type_col}, and \code{salary_cols} in \code{column_spec_args}.}
 
 \item{personnel_dt}{A \code{data.table} (or object coercible to a
 \code{data.table}) containing the personnel register in \strong{govhr} harmonized
@@ -35,14 +35,16 @@ format.
 Must contain at least the columns identified by \code{personnel_id_col} and
 \code{status_col} in \code{column_spec_args}.}
 
-\item{salary_scale_dt}{A \code{data.table} keyed on \code{group_cols} containing
-the reference salary for each group. Used both to validate movement
-destinations (transitions whose \code{to_group} is absent from
-\code{salary_scale_dt} are scrubbed) and to assign salaries to movers when
-\code{salary_update_rule = "scale"}.
+\item{salary_scale_dt}{The pay table: the pay for each group. With one
+salary column, a \code{data.table} or \code{data.frame} holding a numeric column of
+that name; with several, \code{\link[=design_salary_scale]{design_salary_scale()}}'s result, one table per
+salary column, each keyed its own way. Each table is read on the
+\code{group_cols} columns it holds; its other columns are ignored, and a table
+holding none of them must have one row, paid to every mover. Used both to
+check movement destinations (a move to a group a table cannot price is
+dropped) and to set movers' pay when \code{salary_update_rule = "scale"}.
 
-Must have exactly one row per group — duplicate keys will cause an
-error. Must contain a numeric column with the same name as \code{salary_col}.}
+Each table must have exactly one row per group: more stops with an error.}
 
 \item{policy_params}{A named list describing the movement policy.
 
@@ -52,8 +54,9 @@ The list contains three elements:
 
 Character vector identifying the variables that define movement states.
 Examples include \code{"paygrade"} (promotions only), \code{"est_id"} (transfers
-only), or \code{c("est_id", "paygrade")} (both). The same columns must be
-present in both the workforce data and \code{salary_scale_dt}.
+only), or \code{c("est_id", "paygrade")} (both). The columns must be present in
+the workforce data; each pay table in \code{salary_scale_dt} is read on the ones
+it holds.
 
 \strong{policy_table}
 
@@ -87,7 +90,7 @@ time-in-grade, and compute overall tenure.}
 \item{column_spec_args}{What your columns are called, from \code{\link[=define_column_spec]{define_column_spec()}},
 so the function can read your data as it is. Change only the names that
 differ from the \strong{govhr} harmonized defaults; for example
-\code{define_column_spec(personnel_id_col = "pid", salary_col = "bruto")}.
+\code{define_column_spec(personnel_id_col = "pid", salary_cols = "bruto")}.
 Your names are used
 throughout, so the returned tables keep them, and you write the same names
 in \code{group_cols} and \code{promotion_order_col}. The same spec can be passed to
@@ -104,9 +107,11 @@ each contract once when calculating tenure.
 \item \code{start_date_col}, \code{end_date_col} (\code{"start_date"}, \code{"end_date"}): contract
 dates, used to find active contracts and to calculate tenure. Open
 contracts have \code{NA} end dates.
-\item \code{salary_col} (\code{"gross_salary_lcu"}): pay column in \code{contract_dt}. Records
-pay before the move and, under \code{salary_update_rule = "scale"}, receives
-the destination group's pay.
+\item \code{salary_cols} (\code{"gross_salary_lcu"}): pay column or columns in
+\code{contract_dt}, added up for pay before the move, for \code{"wage_based"}
+ranking and to pick a person's main contract; under
+\code{salary_update_rule = "scale"} each receives the destination group's pay
+from its own table.
 \item \code{contract_type_col} (\code{"contract_type"}): contracts of type \code{"inactive"}
 or \code{"pensioner"} cannot move.
 \item \code{status_col} (\code{"employment_status"}): only people with status \code{"active"}
@@ -132,8 +137,9 @@ simulation period:\tabular{ll}{
 
 The updated contract register. Movers have their \code{group_cols} columns
 updated to reflect their new group assignment. When
-\code{salary_update_rule = "scale"}, their salary column is also updated
-to the destination group salary from \code{salary_scale_dt}.
+\code{salary_update_rule = "scale"}, the salary columns on their main
+contract are also updated to the destination group's pay from
+\code{salary_scale_dt}.
 \item \strong{personnel_dt}
 
 The personnel register, returned unchanged. Movement does not alter
@@ -146,7 +152,7 @@ current period, with columns:\tabular{ll}{
    your \code{personnel_id_col} \tab Employee identifier \cr
    \code{from_group} \tab Origin group key (\verb{\|\|}-concatenated \code{group_cols} values) \cr
    \code{to_group} \tab Destination group key \cr
-   \code{salary_before} \tab Salary at the time of movement, before any update \cr
+   \code{salary_before} \tab Pay at the time of movement, before any update: every salary column added up over the person's contracts \cr
 }
 
 
@@ -243,8 +249,10 @@ historical patterns.
 estimation fails or finds zero transitions): the function emits a message
 and falls back to \code{\link[=compute_fixed_rate_movements]{compute_fixed_rate_movements()}}, which applies
 \code{defaults$movement_rate} uniformly across the active workforce and
-distributes movers equally across all valid destinations in
-\code{salary_scale_dt}. If \code{defaults$movement_rate} is not supplied either,
+distributes movers equally across all valid destinations: the groups listed
+in any pay table holding every \code{group_cols} column, and the groups on the
+payroll, kept where every pay table can price them (see \strong{Demand
+calculation}). If \code{defaults$movement_rate} is not supplied either,
 \strong{nobody moves} that period (a message says so): when history shows no
 transitions, zero movement is the status-quo answer. The same applies
 when \code{policy_table} is a zero-row table, which is what
@@ -269,9 +277,11 @@ n_movers   = floor(expected_n) + Bernoulli(expected_n - floor(expected_n))
 
 Total outflow from any \code{from_group} is capped at 1.0 — if the sum of
 transition probabilities out of a group exceeds 1, all rates are
-rescaled proportionally before demand is computed. Destinations not
-present in \code{salary_scale_dt} are scrubbed (those employees simply stay
-put) and a single message reports how many transitions were scrubbed.
+rescaled proportionally before demand is computed. A destination is
+dropped when a pay table holding any of the \code{group_cols} columns has no row
+for it, since the mover could not be paid there (those employees simply
+stay put), and a single message reports how many moves were dropped. A pay
+table holding none of the \code{group_cols} columns drops nothing.
 }
 
 \subsection{Mover selection strategies}{
@@ -285,8 +295,9 @@ across all transitions in a period. Four strategies are supported via
 first. Time-in-grade is computed from panel history when available,
 falling back to contract start date for single-snapshot data. This
 models seniority-based promotion systems.
-\item \code{"wage_based"} — employees are ranked by their salary as a proportion
-of the maximum salary in their group (\code{salary / max_salary}). Those
+\item \code{"wage_based"} — employees are ranked by their pay as a proportion
+of the highest pay in their group (\code{pay / max_pay}), pay being every
+salary column on their main contract added up. Those
 with the lowest ratio — furthest from the group ceiling — are selected
 first. This models systems where those most underpaid relative to
 their grade ceiling are next in line for promotion.
@@ -314,9 +325,11 @@ order of that numeric column and the highest-ranked are selected first.
 
 Two salary update rules are available via \code{defaults$salary_update_rule}:
 \itemize{
-\item \code{"scale"} (default) — the mover's salary (\code{salary_col} in
-\code{contract_dt}) is replaced with the value from \code{salary_scale_dt} for
-their new \code{to_group}, read from the column of the same name.
+\item \code{"scale"} (default) — each of the mover's salary columns
+(\code{salary_cols} in \code{contract_dt}) on their main contract is replaced with
+the value its own pay table lists for their new group, read on the
+\code{group_cols} columns that table holds. With several salary columns, base
+pay can be set by grade and a bonus by establishment, say.
 \item \code{"keep"} — the mover retains their current salary. Use this when
 salary adjustments are handled separately, for example through a
 merit increment applied after movement.
@@ -390,7 +403,7 @@ results <- simulate_promotions_transfers(
   salary_scale_dt = salary_scale_dt,
   policy_params   = movement_policy,
   as_of_date        = as_of_date,
-  column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+  column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 )
 
 results$summary
@@ -439,7 +452,7 @@ results_reform <- simulate_promotions_transfers(
   salary_scale_dt = salary_scale_dt,
   policy_params   = movement_policy_reform,
   as_of_date        = as_of_date,
-  column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+  column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 )
 
 results_reform$summary
@@ -475,7 +488,7 @@ results_promotions <- simulate_promotions_transfers(
   salary_scale_dt = salary_scale_grade,
   policy_params   = movement_policy_promotions,
   as_of_date        = as_of_date,
-  column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+  column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 )
 
 results_promotions$summary
@@ -511,7 +524,7 @@ results_transfers <- simulate_promotions_transfers(
   salary_scale_dt = salary_scale_est,
   policy_params   = movement_policy_transfers,
   as_of_date        = as_of_date,
-  column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+  column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 )
 
 results_transfers$summary
@@ -543,7 +556,7 @@ results_keep <- simulate_promotions_transfers(
   salary_scale_dt = salary_scale_dt,
   policy_params   = movement_policy_keep,
   as_of_date        = as_of_date,
-  column_spec_args = define_column_spec(salary_col = "gross_salary_cpi")
+  column_spec_args = define_column_spec(salary_cols = "gross_salary_cpi")
 )
 
 # Confirm salaries unchanged: salary_before should equal

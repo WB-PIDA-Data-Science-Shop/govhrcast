@@ -30,7 +30,7 @@ flowchart TB
     N10["<b>compute_exit_effect()</b>"]
   end
   subgraph G7["STEP 1: RETIREMENT · if retirement_policy is given · if retirees_dt is given and nrow(retirees_dt) #gt; 0L and #quot;pension#quot; %in% n..."]
-    N11["<b>new_reg</b> · table<br/>unit = one row<br/>main columns = .id, pension_amount, final_salary<br/>#160;#160;#160;#160;#160;#160;#160;#160;tenure_years_at_retirement, age_at_retirement, period_date"]
+    N11["<b>new_reg</b> · table<br/>unit = one row<br/>main columns = .id, pension_amount, final_salary<br/>#160;#160;#160;#160;#160;#160;#160;#160;tenure_years_at_retirement, age_at_retirement, retire_reason<br/>#160;#160;#160;#160;#160;#160;#160;#160;period_date"]
     N12["update <b>pensioner_register</b>"]
   end
   subgraph G8["STEP 2: NON-RETIREMENT EXITS (Phase 3) · if exit_policy is given"]

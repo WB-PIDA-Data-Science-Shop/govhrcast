@@ -13,23 +13,29 @@
 #' applied in this order:
 #'
 #' 1. **Snapshot A** -- record \code{wage_bill_start} and \code{n_headcount_start}.
-#' 2. **Retirement** -- remove retirees; accumulate \code{pensioner_register}.
+#' 2. **Retirement** -- retirees' main contract becomes their pension row (the
+#'    pension in the first salary column), other jobs end; accumulate
+#'    \code{pensioner_register}.
 #' 3. **Other exits** -- resignations, dismissals, contracts not renewed.
 #' 4. **Movements** -- apply promotions and transfers.
 #' 5. **Hiring** -- fill vacancies.
-#' 6. **Aging** -- increment \code{age_col} and \code{tenure_col}.
+#' 6. **Aging** -- everyone's \code{age_col} goes up, pensioners and people who
+#'    have left included; only staff gain \code{tenure_col}, and only contracts
+#'    on the payroll gain \code{contract_tenure} (when the data have it).
+#'    Before this, someone who left their job but still holds a pension gets
+#'    the status \code{"pensioner"}.
 #' 7. **COLA** -- grow the salary table, contract salaries, a pay table passed
 #'    to the hiring policy (by \code{salary_growth_rate}) and the allowance
 #'    amounts (by \code{allowance_growth_rate}).
 #' 8. **Allowances** -- assign this year's grown allowance amounts to the
 #'    contracts, after movements and hiring have settled who is in which group.
-#' 9. **Pension COLA** -- grow the pensions on the register by
-#'    \code{pension_cola_rate}.
+#' 9. **Pension COLA** -- grow the pensions on the register, and on the
+#'    pension rows, by \code{pension_cola_rate}.
 #' 10. **Snapshot B** -- record \code{wage_bill_end} and \code{n_headcount_end}.
 #'
 #' @details
 #' **Wage bill measurement**: \code{wage_bill_start} and \code{wage_bill_end}
-#' are computed via an internal helper that sums \code{salary_col} over the
+#' are computed via an internal helper that sums \code{salary_cols} over the
 #' contract rows on the payroll -- rows with \code{contract_type} of
 #' \code{"pensioner"} or \code{"inactive"} and rows with a missing salary are
 #' excluded, while a blank contract type counts as staff.  Unlike
@@ -43,9 +49,13 @@
 #'
 #' @param contract_dt data.table.  Single-snapshot contract microdata.
 #' @param personnel_dt data.table.  Single-snapshot personnel microdata.
-#' @param salary_scale_dt data.table.  Pay table used for movement and hiring
-#'   salary assignment.  Not modified: the pay table grown by
-#'   \code{salary_growth_rate} is returned as \code{$salary_scale_dt}.  None of
+#' @param salary_scale_dt Pay table used for movement and hiring salary
+#'   assignment: a data.table or data.frame with one salary column, or
+#'   \code{\link{design_salary_scale}()}'s result with several.  Not modified:
+#'   the pay table grown by \code{salary_growth_rate} is returned as
+#'   \code{$salary_scale_dt}, in the form it was given (a single table as a
+#'   data.table, or the list of tables), so it can be passed straight to the
+#'   next period.  None of
 #'   the tables passed in (\code{contract_dt}, \code{personnel_dt},
 #'   \code{salary_scale_dt}, \code{pensioner_register}) is changed; the updated
 #'   versions are returned.
@@ -75,7 +85,7 @@
 #'   \code{\link{movement_policy_template}}), or a status-quo hiring policy
 #'   with \code{squorate_dt} filled in (from
 #'   \code{\link{estimate_historical_hiring_rates}}).
-#'   \code{simulate_horizon()} does all of this for you.  When allowances are modelled, \code{salary_col} should be base
+#'   \code{simulate_horizon()} does all of this for you.  When allowances are modelled, \code{salary_cols} should be base
 #'   pay, not a gross figure that already includes allowances -- see
 #'   \code{\link{simulate_allowances}}.
 #' @param allowance_dt data.table or \code{NULL}.  Accumulated allowance
@@ -93,7 +103,7 @@
 #'   so allowances grow in the same year as pay.  Default \code{0}.
 #' @param column_spec_args Column names, from \code{\link{define_column_spec}()}.  Change only
 #'   the ones that differ from the \code{govhr} defaults, e.g.
-#'   \code{define_column_spec(salary_col = "base_salary_lcu")}.  See
+#'   \code{define_column_spec(salary_cols = "base_salary_lcu")}.  See
 #'   \code{\link{define_column_spec}} for the keys and defaults.  Here,
 #'   \code{age_col} and \code{tenure_col} are the columns aged each period;
 #'   \code{NULL} leaves that column as it is.
@@ -141,7 +151,9 @@
 #'       growth forward (\code{simulate_horizon()} does this automatically).}
 #'     \item{hiring_policy}{\code{hiring_policy} as supplied, with any
 #'       \code{salary_scale} you passed in it grown by
-#'       \code{salary_growth_rate} -- pass this back in as next period's
+#'       \code{salary_growth_rate} in every salary column, in the form it was
+#'       given (a single table as a data.table, or the list of tables) -- pass
+#'       this back in as next period's
 #'       \code{hiring_policy} so new hires keep up with pay
 #'       (\code{simulate_horizon()} does this automatically).}
 #'   }
@@ -210,10 +222,10 @@ simulate_scenario <- function(contract_dt,
 
   .check_column_spec(column_spec_args)
   .check_spec_columns(contract_dt, personnel_dt, column_spec_args, required = list(
-    contract_dt = c("personnel_id_col", "contract_type_col", "salary_col")
+    contract_dt = c("personnel_id_col", "contract_type_col", "salary_cols")
   ))
   personnel_id_col  <- column_spec_args$personnel_id_col
-  salary_col        <- column_spec_args$salary_col
+  salary_cols       <- column_spec_args$salary_cols
   contract_type_col <- column_spec_args$contract_type_col
   status_col        <- column_spec_args$status_col
   age_col           <- column_spec_args$age_col
@@ -225,16 +237,22 @@ simulate_scenario <- function(contract_dt,
   # data.frame alike.
   contract_dt     <- data.table::setDT(data.table::copy(contract_dt))
   personnel_dt    <- data.table::setDT(data.table::copy(personnel_dt))
-  salary_scale_dt <- data.table::setDT(data.table::copy(salary_scale_dt))
+  # Pay as decimals, so a pension or a year's growth written into a whole-number
+  # column is not cut to whole numbers
+  contract_dt[, (salary_cols) := lapply(.SD, as.numeric), .SDcols = salary_cols]
   if (!is.null(pensioner_register))
     pensioner_register <- data.table::setDT(data.table::copy(pensioner_register))
+
+  # The pay tables, one per salary column (a plain table is allowed with one),
+  # copied because growth below updates them in place. They go back out in the
+  # form they came in, so a caller chaining periods passes them straight on.
+  scale_given_as_table <- is.data.frame(salary_scale_dt)
+  salary_scales <- .make_salary_scales(data.table::copy(salary_scale_dt), column_spec_args)
 
   # Initialise empty pensioner register on first call
   if (is.null(pensioner_register)) {
     pensioner_register <- .empty_pensioner_register(personnel_id_col)
   }
-
-  .check_pay_column(salary_scale_dt, salary_col, "salary_scale_dt")
 
   # ------------------------------------------------------------------
   # SNAPSHOT A  (active employees only -- pensioner rows excluded)
@@ -244,7 +262,7 @@ simulate_scenario <- function(contract_dt,
     by = personnel_id_col
   )
   wage_bill_start <- .active_wage_bill(
-    contract_dt, contract_type_col, salary_col
+    contract_dt, contract_type_col, salary_cols
   )
 
   # ------------------------------------------------------------------
@@ -268,7 +286,7 @@ simulate_scenario <- function(contract_dt,
     personnel_dt <- ret_result$personnel_dt
 
     n_exits      <- if (!is.null(retirees_dt)) nrow(retirees_dt) else 0L
-    exit_savings <- compute_exit_effect(retirees_dt, salary_col)
+    exit_savings <- compute_exit_effect(retirees_dt, salary_cols)
 
     if (!is.null(retirees_dt) && nrow(retirees_dt) > 0L &&
         "pension" %in% names(retirees_dt)) {
@@ -278,7 +296,7 @@ simulate_scenario <- function(contract_dt,
       new_reg <- data.table::data.table(
         .id                        = retirees_dt[[personnel_id_col]],
         pension_amount             = retirees_dt$pension,
-        final_salary               = retirees_dt[[salary_col]],
+        final_salary               = .sum_salary_cols(retirees_dt, salary_cols),
         tenure_years_at_retirement = if ("tenure_years" %in% names(retirees_dt))
                                        retirees_dt$tenure_years else NA_real_,
         age_at_retirement          = if ("age" %in% names(retirees_dt))
@@ -328,7 +346,7 @@ simulate_scenario <- function(contract_dt,
     mov_result <- simulate_promotions_transfers(
       contract_dt       = contract_dt,
       personnel_dt      = personnel_dt,
-      salary_scale_dt   = data.table::copy(salary_scale_dt),
+      salary_scale_dt   = data.table::copy(salary_scales),
       policy_params     = movement_policy,
       as_of_date          = period_date,
       column_spec_args  = column_spec_args
@@ -362,7 +380,7 @@ simulate_scenario <- function(contract_dt,
       movers_dt         = movers_dt,
       contract_dt_after = contract_dt,
       personnel_id_col  = personnel_id_col,
-      salary_col        = salary_col
+      salary_cols       = salary_cols
     )
     if (identical(movement_type, "transfer")) {
       transfer_effect <- mov_effects$movement
@@ -382,18 +400,16 @@ simulate_scenario <- function(contract_dt,
   if (!is.null(hiring_policy)) {
     hiring_this_year <- hiring_policy
     if (is.null(hiring_policy$salary_scale)) {
-      # Derive a hiring-compatible salary scale from salary_scale_dt by
-      # aggregating to the hiring group_cols level.  This avoids injecting a
-      # finer-grained scale (e.g. est_id x paygrade) into a hiring module that
-      # joins only on est_id -- which would cause a cartesian join error.
-      # With no hiring groups this is one row: the mean of the pay table.
-      # Used for this year only: next year's comes from the grown salary_scale_dt.
-      hire_groups <- intersect(hiring_policy$group_cols, names(salary_scale_dt))
-      hiring_this_year$salary_scale <- salary_scale_dt[,
-        lapply(.SD, mean, na.rm = TRUE),
-        keyby = hire_groups,
-        .SDcols = salary_col
-      ]
+      # Derive hiring pay tables from the pay tables by averaging each down to
+      # the hiring groups it holds.  This avoids injecting a finer-grained table
+      # (e.g. est_id x paygrade) into a hiring module that joins only on est_id.
+      # A table holding no hiring group becomes one row: its mean.
+      # Used for this year only: next year's come from the grown pay tables.
+      hiring_this_year$salary_scale <- lapply(salary_cols, function(col) {
+        hire_groups <- intersect(hiring_policy$group_cols, names(salary_scales[[col]]))
+        salary_scales[[col]][, lapply(.SD, mean, na.rm = TRUE), keyby = hire_groups, .SDcols = col]
+      })
+      names(hiring_this_year$salary_scale) <- salary_cols
     }
 
     hire_result <- simulate_hiring(
@@ -412,7 +428,7 @@ simulate_scenario <- function(contract_dt,
 
     hiring_effect <- compute_hiring_effect(
       new_hire_contracts_dt = hire_result$new_hire_contracts_dt,
-      salary_col            = salary_col
+      salary_cols           = salary_cols
     )
     if (!is.null(hire_result$summary) &&
         "n_new_hires" %in% names(hire_result$summary)) {
@@ -422,18 +438,28 @@ simulate_scenario <- function(contract_dt,
     downsizing_savings <- hire_result$summary$downsizing_savings
   }
 
+  # Someone who left their job (an exit or downsizing) but still holds a pension
+  # is a pensioner, as at the start (prepare_horizon_inputs()), not a leaver
+  pension_holders <- contract_dt[get(contract_type_col) %in% "pensioner"][[personnel_id_col]]
+  personnel_dt[get(status_col) %in% "inactive" & get(personnel_id_col) %in% pension_holders,
+               (status_col) := "pensioner"]
+
   # ------------------------------------------------------------------
   # STEP 5: AGING
   # ------------------------------------------------------------------
-  # Staff age a year: status "active", or blank (missing data counts as staff,
-  # as in select_retirees()). %in% keeps the blanks, which == "active" would drop.
+  # Everyone in the simulation ages a year, pensioners included. Only staff gain
+  # tenure: status "active", or blank (missing data counts as staff, as in
+  # select_retirees()). %in% keeps the blanks, which == "active" would drop.
   if (!is.null(age_col) && age_col %in% names(personnel_dt)) {
-    personnel_dt[get(status_col) %in% c("active", NA),
-                 (age_col) := get(age_col) + period_fraction]
+    personnel_dt[, (age_col) := get(age_col) + period_fraction]
   }
   if (!is.null(tenure_col) && tenure_col %in% names(personnel_dt)) {
     personnel_dt[get(status_col) %in% c("active", NA),
                  (tenure_col) := get(tenure_col) + period_fraction]
+  }
+  # Contract tenure (the dictionary's contract_tenure) grows on payroll contracts
+  if ("contract_tenure" %in% names(contract_dt)) {
+    contract_dt[.on_payroll(get(contract_type_col)), contract_tenure := contract_tenure + period_fraction]
   }
 
   # ------------------------------------------------------------------
@@ -443,21 +469,30 @@ simulate_scenario <- function(contract_dt,
 
   # COLA applies only to pay on the payroll; pension rows are already 0
   pre_cola_wage_bill <- .active_wage_bill(
-    contract_dt, contract_type_col, salary_col
+    contract_dt, contract_type_col, salary_cols
   )
   inflation_effect   <- compute_inflation_effect(pre_cola_wage_bill, growth)
 
   if (growth != 0) {
-    salary_scale_dt[, (salary_col) := get(salary_col) * (1 + growth)]
+    # Every salary column grows: on the contracts on the payroll, and in its
+    # own pay table
     contract_dt[.on_payroll(get(contract_type_col)),
-                (salary_col) := get(salary_col) * (1 + growth)]
+                (salary_cols) := lapply(.SD, `*`, 1 + growth), .SDcols = salary_cols]
+    for (col in salary_cols) {
+      salary_scales[[col]][, (col) := get(col) * (1 + growth)]
+    }
 
-    # A pay table the user passed to the hiring policy grows the same way. This
-    # works on a copy, so the user's own table is never changed.
+    # Pay tables the user passed to the hiring policy grow the same way, and go
+    # back out in the form they came in. This works on copies, so the user's
+    # own tables are never changed.
     if (!is.null(hiring_policy$salary_scale)) {
-      hiring_policy$salary_scale <- data.table::copy(hiring_policy$salary_scale)[
-        , (salary_col) := get(salary_col) * (1 + growth)
-      ]
+      given_as_table <- is.data.frame(hiring_policy$salary_scale)
+      hiring_scales  <- lapply(.make_salary_scales(hiring_policy$salary_scale, column_spec_args,
+                                                   "simulate_scenario: hiring_policy$salary_scale"), data.table::copy)
+      for (col in salary_cols) {
+        hiring_scales[[col]][, (col) := get(col) * (1 + growth)]
+      }
+      hiring_policy$salary_scale <- if (given_as_table) hiring_scales[[1L]] else hiring_scales
     }
   }
 
@@ -498,9 +533,13 @@ simulate_scenario <- function(contract_dt,
     allowance_cost_end <- alw_result$summary$allowance_cost_total
   }
 
-  # Apply pension COLA to the register (separate rate from active salary COLA)
-  if (pension_cola_rate != 0 && nrow(pensioner_register) > 0L) {
+  # Apply pension COLA to the register (separate rate from active salary COLA),
+  # and to the pension rows, so each pensioner's rows keep adding up to their
+  # amount on the register
+  if (pension_cola_rate != 0) {
     pensioner_register[, pension_amount := pension_amount * (1 + pension_cola_rate)]
+    contract_dt[get(contract_type_col) %in% "pensioner",
+                (salary_cols) := lapply(.SD, `*`, 1 + pension_cola_rate), .SDcols = salary_cols]
   }
 
   # This year's cost of everyone on the register, after this year's growth
@@ -514,7 +553,7 @@ simulate_scenario <- function(contract_dt,
     by = personnel_id_col
   )
   wage_bill_end <- .active_wage_bill(
-    contract_dt, contract_type_col, salary_col
+    contract_dt, contract_type_col, salary_cols
   )
 
   # ------------------------------------------------------------------
@@ -548,7 +587,7 @@ simulate_scenario <- function(contract_dt,
     summary            = summary_row,
     contract_dt        = contract_dt,
     personnel_dt       = personnel_dt,
-    salary_scale_dt    = salary_scale_dt,
+    salary_scale_dt    = if (scale_given_as_table) salary_scales[[1L]] else salary_scales,
     pensioner_register = pensioner_register,
     allowance_dt       = allowance_dt,
     allowance_policy   = allowance_policy,
@@ -650,7 +689,10 @@ simulate_scenario <- function(contract_dt,
 #'
 #' \enumerate{
 #'   \item \strong{Retirement} -- eligible staff retire; their pensions are
-#'     recorded in \code{$pensioner_register}.
+#'     recorded in \code{$pensioner_register}.  A pension is based on total
+#'     pay: every salary column on every contract the person holds.  Their main
+#'     contract becomes their pension row, with the pension in the first salary
+#'     column; any other job ends.
 #'   \item \strong{Other exits} -- resignations, dismissals and contracts
 #'     not renewed.
 #'   \item \strong{Promotions / transfers} -- staff move between groups
@@ -659,12 +701,18 @@ simulate_scenario <- function(contract_dt,
 #'     median entry age and most common contract type among recent hires in their
 #'     group, and a gender drawn from the group's shares among recent hires, so
 #'     from then on they age, retire and exit like everyone else (see
-#'     \code{\link{estimate_new_hire_profile}}).
+#'     \code{\link{estimate_new_hire_profile}}).  Their hire date goes in
+#'     \code{hire_date_col}, or in \code{first_employment_date} when you name
+#'     no such column, and their contract tenure starts at 0.  What the model
+#'     does not know about them (e.g. education, hours, occupation) is blank.
 #'   \item \strong{Allowances} -- allowance amounts are assigned to every
 #'     active contract.
-#'   \item \strong{Aging} -- age and tenure increase by one year.
-#'   \item \strong{Inflation} -- salaries, the pay scale, pensions and
-#'     allowance amounts grow by their growth rates.
+#'   \item \strong{Aging} -- everyone ages a year, pensioners and people who
+#'     have left included; staff also gain a year of tenure, and their
+#'     contracts a year of contract tenure.
+#'   \item \strong{Inflation} -- salaries, the pay scale, pensions (on the
+#'     register and on the pension rows) and allowance amounts grow by their
+#'     growth rates.
 #' }
 #' The order matters: people who retire or leave are not available to be
 #' promoted, and hiring sees the vacancies created earlier in the year.
@@ -672,7 +720,7 @@ simulate_scenario <- function(contract_dt,
 #' ## How the wage bill is measured
 #'
 #' \code{wage_bill_start}/\code{wage_bill_end} are the sum of
-#' \code{salary_col} over contracts that are not \code{"pensioner"} or
+#' \code{salary_cols} over contracts that are not \code{"pensioner"} or
 #' \code{"inactive"} and have a salary.  Pension costs are \emph{never}
 #' included -- they are tracked separately in \code{$pensioner_register}.
 #'
@@ -682,10 +730,13 @@ simulate_scenario <- function(contract_dt,
 #'   \item \strong{Pensioner:} a contract row is a pension if its
 #'     \code{contract_type} is \code{"pensioner"} or the person's
 #'     \code{employment_status} is \code{"pensioner"}.  The amount in
-#'     \code{salary_col} is the pension, and several rows add up.  A pensioner
+#'     \code{salary_cols} is the pension, and several rows add up.  A pensioner
 #'     with no amount stays on the register with a blank, and you get a message
 #'     giving the count.  Every other row is staff, so someone with a pension
-#'     and a working contract is on the register and on the payroll.
+#'     and a working contract is on the register and on the payroll.  Pension
+#'     rows stay in the tables every year, typed \code{"pensioner"}, and
+#'     someone with a pension and nothing on the payroll gets the status
+#'     \code{"pensioner"}, so they are never counted as staff.
 #'   \item \strong{Blank \code{contract_type}:} this is missing data.  The row
 #'     counts as staff if the person's status is \code{"active"}, and is off the
 #'     payroll otherwise.
@@ -696,7 +747,10 @@ simulate_scenario <- function(contract_dt,
 #' }
 #'
 #' People who retire get the status \code{"pensioner"}; people who exit or are let
-#' go by downsizing get the status and contract type \code{"inactive"}.
+#' go by downsizing get the status and contract type \code{"inactive"} (or the
+#' status \code{"pensioner"} if they still hold a pension).  The simulation
+#' carries them on, but the returned microdata leave them out, as your history
+#' does (see Value).
 #' Modelled allowances are reported separately as
 #' \code{allowance_cost_start}/\code{allowance_cost_end}, and
 #' \code{total_wage_bill_start}/\code{total_wage_bill_end} is salaries plus
@@ -718,12 +772,20 @@ simulate_scenario <- function(contract_dt,
 #' @param personnel_dt data.table.  Personnel microdata in the \code{govhr}
 #'   harmonized format: one row per person per snapshot, covering the same
 #'   snapshots as \code{contract_dt}.
-#' @param salary_scale_dt data.table.  Pay table: one row per group, the
-#'   group columns plus a numeric column with the same name as
-#'   \code{salary_col}.  Used to set the pay of new hires, and of movers
-#'   when a movement policy uses \code{salary_update_rule = "scale"}.  Must
-#'   include every group column used by \code{movement_policy} and
-#'   \code{hiring_policy}.  Grows each year by \code{salary_growth_rate}.
+#' @param salary_scale_dt Pay table: one row per group, some or all of the
+#'   group columns plus a numeric column with the same name as the salary
+#'   column.  Used to set the pay of new hires, and of movers when a movement
+#'   policy uses \code{salary_update_rule = "scale"}.  A table is read on the
+#'   group columns of \code{movement_policy} (for movers) or
+#'   \code{hiring_policy} (for hires) that it holds; its other columns are
+#'   ignored, and one holding none of them must have one row.  For hiring it is
+#'   averaged down to the hiring groups, unless the hiring policy brings its own
+#'   \code{salary_scale}.  A move to a group a table has no row for is dropped.
+#'   Grows each year by \code{salary_growth_rate}.  With one salary column,
+#'   pass the table itself (a data.table or data.frame).  With several
+#'   (\code{salary_cols} in \code{column_spec_args}), each has its own table,
+#'   keyed its own way: put them together with
+#'   \code{\link{design_salary_scale}()}.  Never used for pensioners.
 #' @param n_periods Integer.  Number of years to project.
 #' @param retirement_policy List or \code{NULL}.  Who retires each year and
 #'   what pension they receive.  Build it with a
@@ -734,7 +796,7 @@ simulate_scenario <- function(contract_dt,
 #'   \code{design_retirement_policy_status_quo(pension = pension_db(accrual_rate = 0.02, max_years = 35, replacement_cap = 0.80))}.
 #'   Staff retire at the rates observed in the panel for their age, and ages
 #'   above the oldest age with a rate take that age's rate.  They get a
-#'   defined-benefit pension of 2% of \code{salary_col} (on all their contracts) per year of
+#'   defined-benefit pension of 2% of \code{salary_cols} (on all their contracts) per year of
 #'   service, counting at most 35 years and paying at most 80% of salary.
 #'   There is no mandatory retirement age -- use
 #'   \code{\link{design_retirement_policy_mandatory}()} to add one.  Needs at
@@ -773,8 +835,9 @@ simulate_scenario <- function(contract_dt,
 #'   left) or \code{\link{design_hiring_policy_stock}} (hire or downsize
 #'   towards target headcounts).  See \code{\link{hiring_policy_helpers}}.
 #'   New hires are paid from \code{salary_scale_dt} unless the policy
-#'   supplies its own \code{salary_scale}.  Default \code{NULL}: nobody is
-#'   hired.
+#'   supplies its own \code{salary_scale}, which is checked when the run
+#'   starts and grows every year with \code{salary_growth_rate}.  Default
+#'   \code{NULL}: nobody is hired.
 #' @param allowance_policy List or \code{NULL}.  Allowances paid on top of
 #'   salaries, per allowance type.  Build it with
 #'   \code{\link{design_allowance_policy_status_quo}} (amounts paid at the
@@ -784,12 +847,25 @@ simulate_scenario <- function(contract_dt,
 #'   \code{\link{allowance_policy_helpers}}.  Default \code{NULL}: allowances
 #'   are not modelled.
 #'
-#'   \strong{When allowances are modelled, \code{salary_col} should be base
+#'   \strong{When allowances are modelled, \code{salary_cols} should be base
 #'   pay} (e.g. \code{"base_salary_lcu"}), not a gross salary that already
 #'   includes allowances -- otherwise allowances are counted twice.  See
-#'   \code{\link{simulate_allowances}}.  The allowance ledger is returned in
-#'   \code{$allowance_dt} but is not accepted as an input; to chain several
-#'   runs, combine their ledgers with \code{data.table::rbindlist()}.
+#'   \code{\link{simulate_allowances}}.  The simulated allowances come back in
+#'   \code{$allowance_dt}; to chain several runs, combine those tables with
+#'   \code{data.table::rbindlist()}.
+#' @param allowance_dt data.table or \code{NULL}.  Your allowance history, as
+#'   govhr's allowance module holds it (e.g. \code{bra_hrmis_allowance}): one row
+#'   per contract, allowance type and snapshot, with the person and contract ID
+#'   columns, \code{allowance_type} and \code{allowance_lcu} (and the snapshot
+#'   date in \code{ref_date_col}).  It does not change the simulation: its rows up
+#'   to \code{baseline_date} are only put in front of the simulated years in
+#'   \code{$allowance_dt}, so history and projection come back as one table, the
+#'   way \code{$contract_dt} does.  Checked before any work starts.  Default
+#'   \code{NULL}: \code{$allowance_dt} holds the simulated years only.
+#'
+#'   This is not the same layout as \code{simulate_scenario()}'s
+#'   \code{allowance_dt}, which is the running ledger (\code{amount},
+#'   \code{period_date}) one year hands to the next.
 #' @param salary_growth_rate Number, or one number per year (a vector of
 #'   length \code{n_periods}).  Annual salary inflation applied to salaries
 #'   and to \code{salary_scale_dt}, e.g. \code{0.03} for 3%.  Default
@@ -811,7 +887,7 @@ simulate_scenario <- function(contract_dt,
 #'   \code{\link{define_column_spec}()}.  The default reads the \code{govhr}
 #'   harmonized names, so harmonized data need nothing here.  Change only the
 #'   ones that differ, e.g.
-#'   \code{define_column_spec(salary_col = "base_salary_lcu")}.
+#'   \code{define_column_spec(salary_cols = "base_salary_lcu")}.
 #' @param output_control_args How to label this run and what to return, from
 #'   \code{\link{define_output_control}()}.  The default leaves the run unlabelled
 #'   and returns no person-level microdata.  Change only what differs, e.g.
@@ -879,11 +955,41 @@ simulate_scenario <- function(contract_dt,
 #'       (\code{baseline_date} plus 1 year, plus 2 years, ...).  A table without
 #'       \code{ref_date_col} comes back dated \code{baseline_date}.  Rows up to
 #'       \code{baseline_date} are unchanged, so the result can go through the
-#'       same analysis as the input.  Only when \code{return_microdata = TRUE}.
-#'       Also person-level data.}
-#'     \item{\code{$allowance_dt}}{Allowance ledger: one row per contract x
-#'       allowance type x year.  Only when \code{return_microdata = TRUE}
-#'       and allowances are modelled.}
+#'       same analysis as the input.  Every projected year holds the staff and
+#'       the pensioners (old and new, with their pension in the salary columns).
+#'       People who have left drop out from the year they leave, as they do in
+#'       govhr data: no projected row is typed \code{"inactive"}, by contract
+#'       type or by status (a new retiree's other jobs drop out too).  The
+#'       summary still counts them.  Only when \code{return_microdata = TRUE}.
+#'       Also person-level data.  In the projected years the pay columns follow govhr's dictionary, so
+#'       the result reads like the history (e.g. in govhrapp):
+#'       \itemize{
+#'         \item the salary columns as simulated;
+#'         \item \code{allowance_lcu}: that contract's simulated allowances that
+#'           year, all types added up; blank with no allowance policy or no
+#'           allowance;
+#'         \item gross pay (\code{gross_col} in \code{column_spec_args}): the
+#'           salary columns plus those allowances, a blank part counting 0, for
+#'           staff and pensioners alike; on a pension row it is the pension;
+#'         \item \code{base_salary_lcu} and \code{net_salary_lcu}, when they are
+#'           not salary columns: blank, since they are not simulated.
+#'       }
+#'       These three keep their dictionary names whatever \code{column_spec_args}
+#'       says; only gross pay can be renamed.  So do two more dictionary
+#'       columns, when your data have them: \code{contract_tenure} grows a year
+#'       each year on contracts on the payroll (0 for a hire's contract), and
+#'       \code{first_employment_date} is a hire's hire date (unless
+#'       \code{hire_date_col} names another column).  Personnel rows of new hires
+#'       have only the columns your personnel table has, and what the model does
+#'       not know about hires (e.g. education, hours, occupation) is blank.}
+#'     \item{\code{$allowance_dt}}{Allowances as govhr's allowance module holds
+#'       them: your \code{allowance_dt} history up to \code{baseline_date}, then
+#'       one row per contract, allowance type and projected year, with the
+#'       person and contract IDs, \code{allowance_type}, \code{allowance_lcu} and
+#'       the date in \code{ref_date_col}, the same date as that year's
+#'       \code{$contract_dt} snapshot, so the two join.  Only when
+#'       \code{return_microdata = TRUE}; \code{NULL} when there is neither an
+#'       allowance policy nor an allowance history.}
 #'   }
 #'
 #' @seealso \code{\link{simulate_scenario}} to run a single year;
@@ -929,7 +1035,7 @@ simulate_scenario <- function(contract_dt,
 #'     bra_hrmis_allowance, hist_c, group_cols = "est_id", baseline_date = sim_start
 #'   ),
 #'   salary_growth_rate  = 0.03,
-#'   column_spec_args    = define_column_spec(salary_col = "base_salary_lcu"),
+#'   column_spec_args    = define_column_spec(salary_cols = "base_salary_lcu"),
 #'   output_control_args = define_output_control(scenario_name = "Status quo",
 #'                                               is_baseline = TRUE),
 #'   seed = 1L
@@ -952,7 +1058,7 @@ simulate_scenario <- function(contract_dt,
 #'   hiring_policy     = design_hiring_policy_flow(replacement_rate = 0.5,
 #'                                                group_cols = "est_id"),
 #'   salary_growth_rate  = 0.03,
-#'   column_spec_args    = define_column_spec(salary_col = "base_salary_lcu"),
+#'   column_spec_args    = define_column_spec(salary_cols = "base_salary_lcu"),
 #'   output_control_args = define_output_control(
 #'     scenario_name = "Retire at 65, replace half"
 #'   ),
@@ -977,6 +1083,7 @@ simulate_horizon <- function(contract_dt,
                              movement_policy    = NULL,
                              hiring_policy      = NULL,
                              allowance_policy   = NULL,
+                             allowance_dt       = NULL,
                              salary_growth_rate = 0,
                              pension_cola_rate  = salary_growth_rate,
                              allowance_growth_rate = 0,
@@ -994,6 +1101,15 @@ simulate_horizon <- function(contract_dt,
   scenario_name    <- output_control_args$scenario_name
   is_baseline      <- output_control_args$is_baseline
   return_microdata <- output_control_args$return_microdata
+
+  # Allowance history goes in front of the simulated years as govhr's allowance
+  # module, so it needs that module's columns; checked before any work is done
+  if (!is.null(allowance_dt)) {
+    validate_datatable(allowance_dt, "allowance_dt")
+    validate_columns_exist(allowance_dt, c(column_spec_args$personnel_id_col,
+                                           column_spec_args$contract_id_col,
+                                           "allowance_type", "allowance_lcu"), "allowance_dt")
+  }
 
   # Everything the period loop needs: the starting tables cut to baseline_date,
   # the policies with their status-quo rates, the resolved column spec and
@@ -1022,10 +1138,10 @@ simulate_horizon <- function(contract_dt,
   salary_scale_dt    <- inputs$salary_scale_dt
   pensioner_register <- inputs$pensioner_register
   hiring_policy      <- inputs$hiring_policy
-  # The allowance ledger is built up year by year and returned. Like the
-  # pensioner register it is never taken as an input: to chain runs, combine
-  # their ledgers with rbindlist().
-  allowance_dt       <- NULL
+  # The allowance ledger is built up year by year from the simulated years only.
+  # Your allowance history (allowance_dt) is only put in front of it in the
+  # returned microdata.
+  allowance_ledger   <- NULL
 
   # Keep the allowance policy as supplied for $metadata: the loop grows its
   # amounts each year
@@ -1051,6 +1167,7 @@ simulate_horizon <- function(contract_dt,
   period_rows          <- vector("list", inputs$n_periods)
   contract_panel_list  <- vector("list", inputs$n_periods)
   personnel_panel_list <- vector("list", inputs$n_periods)
+  allowance_panel_list <- vector("list", inputs$n_periods)
 
   for (t in seq_len(inputs$n_periods)) {
 
@@ -1072,7 +1189,7 @@ simulate_horizon <- function(contract_dt,
       movement_policy         = inputs$movement_policy,
       hiring_policy           = hiring_policy,
       allowance_policy        = allowance_policy,
-      allowance_dt            = allowance_dt,
+      allowance_dt            = allowance_ledger,
       salary_growth_rate      = growth,
       pension_cola_rate       = cola_rate,
       allowance_growth_rate   = allow_growth,
@@ -1087,18 +1204,35 @@ simulate_horizon <- function(contract_dt,
     base_personnel_dt    <- scenario_result$personnel_dt
     salary_scale_dt      <- scenario_result$salary_scale_dt
     pensioner_register   <- scenario_result$pensioner_register
-    allowance_dt         <- scenario_result$allowance_dt
+    allowance_ledger     <- scenario_result$allowance_dt
     allowance_policy     <- scenario_result$allowance_policy
     hiring_policy        <- scenario_result$hiring_policy
 
     # Accumulate period snapshots for panel output: the state at the end of year t
     if (return_microdata) {
       ref_date_col <- inputs$column_spec_args$ref_date_col
-      ct_snap <- data.table::copy(base_contract_dt)
+      # People who have left drop out, as they do in the history; the
+      # simulation itself still carries them
+      ct_snap <- base_contract_dt[!base_contract_dt[[inputs$column_spec_args$contract_type_col]] %in% "inactive"]
       ct_snap[, (ref_date_col) := year_end_date]
+      # Gross and the other dictionary pay columns, as govhr data hold them
+      year_allowances <- if (!is.null(allowance_ledger)) allowance_ledger[period_date == cur_date]
+      .set_dictionary_pay(ct_snap, year_allowances, inputs$column_spec_args$salary_cols,
+                          inputs$column_spec_args$gross_col, inputs$column_spec_args$personnel_id_col,
+                          inputs$column_spec_args$contract_id_col)
       contract_panel_list[[t]] <- ct_snap
 
-      pt_snap <- data.table::copy(base_personnel_dt)
+      # The year's allowances as govhr's allowance module holds them, dated as
+      # the contract snapshot so the two join
+      if (!is.null(year_allowances)) {
+        allowance_panel_list[[t]] <- data.table::setnames(
+          year_allowances[, c(inputs$column_spec_args$personnel_id_col,
+                              inputs$column_spec_args$contract_id_col, "allowance_type", "amount"),
+                          with = FALSE],
+          "amount", "allowance_lcu")[, (ref_date_col) := year_end_date]
+      }
+
+      pt_snap <- base_personnel_dt[!base_personnel_dt[[inputs$column_spec_args$status_col]] %in% "inactive"]
       pt_snap[, (ref_date_col) := year_end_date]
       personnel_panel_list[[t]] <- pt_snap
     }
@@ -1204,12 +1338,14 @@ simulate_horizon <- function(contract_dt,
   out$personnel_dt <- data.table::rbindlist(
     c(list(.history(personnel_dt)), personnel_panel_list), use.names = TRUE, fill = TRUE
   )
-  # allowance_dt is already the full accumulated ledger (built incrementally
-  # each period by update_allowance_register()), not a list of snapshots --
-  # no rbindlist needed. NULL when allowance_policy was never used. Gated
-  # behind return_microdata (unlike pensioner_register) since it's one row
-  # per contract x allowance_type x period and can get large.
-  out$allowance_dt <- allowance_dt
+  # Allowances the same way: your history up to the baseline date, then each
+  # simulated year. NULL when there is neither. Gated behind return_microdata
+  # (unlike pensioner_register) since it is one row per contract x allowance
+  # type x year and can get large.
+  allowance_parts <- c(if (!is.null(allowance_dt)) list(.history(allowance_dt)),
+                       allowance_panel_list)
+  out$allowance_dt <- if (!is.null(allowance_dt) || !is.null(allowance_ledger))
+    data.table::rbindlist(allowance_parts, use.names = TRUE, fill = TRUE)
 }
 
   return(out)

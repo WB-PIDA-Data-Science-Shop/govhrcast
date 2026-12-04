@@ -87,7 +87,7 @@ identify_movers <- function(contract_dt,
   start_date_col    <- column_spec_args$start_date_col
   end_date_col      <- column_spec_args$end_date_col
   contract_type_col <- column_spec_args$contract_type_col
-  salary_col        <- column_spec_args$salary_col
+  salary_col        <- column_spec_args$salary_cols
   ref_date_col      <- column_spec_args$ref_date_col
 
   as_of_date <- validate_date_format(as_of_date, "as_of_date")
@@ -124,7 +124,7 @@ identify_movers <- function(contract_dt,
     personnel_id_col = personnel_id_col,
     contract_id_col = column_spec_args$contract_id_col,
     start_date_col = start_date_col,
-    salary_col = salary_col
+    salary_cols = salary_col
   )
 
   # Add group key
@@ -187,11 +187,13 @@ identify_movers <- function(contract_dt,
   # ------------------------------------------------------------------
   # Compute max_salary per from_group for wage_based promotion
   # ------------------------------------------------------------------
-  if (movement_strategy == "wage_based" && salary_col %in% names(workforce)) {
-    max_salary_dt <- workforce[, .(max_salary = max(get(salary_col), na.rm = TRUE)),
+  if (movement_strategy == "wage_based" && all(salary_col %in% names(workforce))) {
+    # Each person's total pay on their main contract, every salary column counted
+    workforce[, .row_pay_ := .sum_salary_cols(workforce, salary_col)]
+    max_salary_dt <- workforce[, .(max_salary = max(.row_pay_, na.rm = TRUE)),
                                by = .(.from_group)]
     workforce <- max_salary_dt[workforce, on = ".from_group"]
-    workforce[, salary_ratio := get(salary_col) / max_salary]
+    workforce[, salary_ratio := .row_pay_ / max_salary]
     workforce[is.na(salary_ratio) | !is.finite(salary_ratio), salary_ratio := 0]
   }
 
@@ -305,23 +307,26 @@ identify_movers <- function(contract_dt,
 #'       from the salary scale; \code{"keep"} retains the mover's current
 #'       salary. A legacy top-level \code{salary_update_rule} is also
 #'       accepted.}
-#'     \item{salary_scale}{data.table. Legacy fallback, used only when
+#'     \item{salary_scale}{Pay tables in the same forms as
+#'       \code{salary_scale_dt}. Legacy fallback, used only when
 #'       \code{salary_scale_dt} is \code{NULL}.}
 #'   }
-#' @param salary_scale_dt data.table or \code{NULL}. Salary scale keyed on
-#'   \code{group_cols}, one row per group, with the pay in a column named
-#'   \code{salary_col}.
+#' @param salary_scale_dt The pay tables or \code{NULL}: a data.table or
+#'   data.frame (one salary column), or \code{\link{design_salary_scale}()}'s
+#'   list. Each table is read on the \code{group_cols} columns it holds, one
+#'   row per group (see \code{.set_pay_from_scales()}).
 #' @param as_of_date Date or character. Reference date
 #' @param column_spec_args Complete column specification from
-#'   \code{define_column_spec()}.  \code{salary_col} is the pay column, in
-#'   \code{contract_dt} and in the salary scale.
+#'   \code{define_column_spec()}.  \code{salary_cols} are the pay columns, in
+#'   \code{contract_dt} and, one per table, in the pay tables.
 #'
 #' @return List containing:
 #'   \describe{
 #'     \item{contract_dt}{Updated contract data}
 #'     \item{personnel_dt}{Updated personnel data (unchanged in current spec)}
 #'   \item{movers_dt}{The input movers_dt with a \code{salary_before} column
-#'     added (pre-move salary summed across the mover's contracts)}
+#'     added (pre-move pay, every salary column summed across the mover's
+#'     contracts)}
 #'   }
 #' @section Data Integrity:
 #'   Modifies \code{contract_dt} **in place** via data.table reference semantics
@@ -336,7 +341,7 @@ update_state_with_movement <- function(contract_dt,
                                        as_of_date,
                                        column_spec_args = define_column_spec()) {
   personnel_id_col <- column_spec_args$personnel_id_col
-  salary_col       <- column_spec_args$salary_col
+  salary_col       <- column_spec_args$salary_cols
 
   as_of_date <- validate_date_format(as_of_date, "as_of_date")
 
@@ -356,8 +361,9 @@ update_state_with_movement <- function(contract_dt,
   mover_ids <- movers_dt[[personnel_id_col]]
   pre_salary_dt <- contract_dt[
     get(personnel_id_col) %in% mover_ids,
-    .(salary_before = sum(get(salary_col), na.rm = TRUE)),
-    by = c(personnel_id_col)
+    .(salary_before = sum(unlist(.SD), na.rm = TRUE)),
+    by = c(personnel_id_col),
+    .SDcols = intersect(salary_col, names(contract_dt))
   ]
   # NECESSARY copy: adds salary_before column to movers_dt without modifying caller's object.
   movers_dt <- data.table::copy(movers_dt)
@@ -377,19 +383,15 @@ update_state_with_movement <- function(contract_dt,
   # ------------------------------------------------------------------
   # Validate salary_scale (only needed when rule = "scale")
   # ------------------------------------------------------------------
-  if (salary_update_rule == "scale" &&
-      (is.null(salary_scale) || !data.table::is.data.table(salary_scale))) {
-    stop("policy_params$salary_scale must be a data.table", call. = FALSE)
-  }
-
   if (salary_update_rule == "scale") {
-    .check_pay_column(salary_scale, salary_col, "salary_scale")
-
-    if (anyDuplicated(salary_scale, by = group_cols)) {
-      stop("Duplicate keys found in salary_scale for group_cols: ",
-           paste(group_cols, collapse = ", "),
-           ". Ensure salary_scale has unique rows per group.", call. = FALSE)
+    if (is.null(salary_scale)) {
+      stop("simulate_promotions_transfers: movers are repriced from a pay table, but none was ",
+           "given. Pass one as salary_scale_dt, or keep pay as it is with salary_update_rule = \"keep\".",
+           call. = FALSE)
     }
+    # One pay table per salary column; one row per group is checked where pay is set
+    salary_scale <- .make_salary_scales(salary_scale, column_spec_args,
+                                        "simulate_promotions_transfers: salary_scale")
   }
 
   # ------------------------------------------------------------------
@@ -432,7 +434,7 @@ update_state_with_movement <- function(contract_dt,
     personnel_id_col = personnel_id_col,
     contract_id_col = column_spec_args$contract_id_col,
     start_date_col = column_spec_args$start_date_col,
-    salary_col = salary_col
+    salary_cols = salary_col
   )
   is_main <- contract_dt[[column_spec_args$contract_id_col]] %in%
     main_contracts[[column_spec_args$contract_id_col]]
@@ -450,39 +452,9 @@ update_state_with_movement <- function(contract_dt,
   # Re-assign salary based on new group (skipped when rule = "keep")
   # ------------------------------------------------------------------
   if (salary_update_rule == "scale") {
-    # Build salary lookup: group_col values -> salary
-    scale_subset <- unique(salary_scale[, c(group_cols, salary_col), with = FALSE])
-
-    # Add group key to scale_subset
-    scale_subset[, .group_key := do.call(paste, c(.SD, sep = "||")), .SDcols = group_cols]
-
-    # Build a personnel_id -> new salary lookup via to_group key
-    salary_lookup <- movers_dt[, c(personnel_id_col, "to_group"), with = FALSE]
-    data.table::setnames(salary_lookup, "to_group", ".group_key")
-    salary_lookup <- scale_subset[, .(.group_key, .new_salary = get(salary_col))][
-      salary_lookup, on = ".group_key"
-    ]
-    salary_lookup <- salary_lookup[!is.na(.new_salary)]
-
-    if (nrow(salary_lookup) > 0) {
-      new_salary_vec <- salary_lookup$.new_salary
-      names(new_salary_vec) <- salary_lookup[[personnel_id_col]]
-
-      # Ensure salary column exists in contract_dt
-      if (!salary_col %in% names(contract_dt)) {
-        contract_dt[, (salary_col) := NA_real_]
-      }
-
-      contract_dt[is_main & get(personnel_id_col) %in% names(new_salary_vec),
-                  (salary_col) := new_salary_vec[get(personnel_id_col)]]
-    }
-
-    # Warn if any movers didn't get a salary assigned
-    n_unmatched <- length(setdiff(mover_pids, salary_lookup[[personnel_id_col]]))
-    if (n_unmatched > 0) {
-      warning(n_unmatched, " mover(s) could not be matched to salary_scale. ",
-              "Their salary was not updated.", call. = FALSE, immediate. = TRUE)
-    }
+    # Each part of pay from its own table, at the group the main contract now has
+    contract_dt <- .set_pay_from_scales(contract_dt, salary_scale, which(is_main), group_cols,
+                                        "simulate_promotions_transfers")
   }
   # salary_update_rule == "keep": salaries left unchanged in contract_dt
 

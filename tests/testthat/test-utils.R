@@ -587,6 +587,29 @@ test_that("resolve_policy_table: no match and no default stops", {
                "'min_age' has unmatched groups and no default")
 })
 
+test_that("resolve_policy_table: a group with two rows in policy_table stops, naming the group", {
+  # Two rows for est A would give est A's rows two values each, and every
+  # value after them would line up with the wrong row.
+  d <- resolve_fixture()
+  d$policy$policy_table <- data.table::data.table(est = c("A", "A", "B"), min_age = c(60, 62, 55))
+  expect_error(resolve_policy_table(d$policy, d$working, "min_age"),
+               "more than one row for the same est.*A")
+})
+
+test_that("resolve_policy_table: with two key columns, only a repeated pair counts as a repeated group", {
+  d <- resolve_fixture()
+  d$policy$group_cols <- c("est", "grade")
+  # est A appears twice, but as two different groups: (A, 1) and (A, 2)
+  d$policy$policy_table <- data.table::data.table(est = c("A", "A", "B"), grade = c(1L, 2L, 2L),
+                                                  min_age = c(60, 61, 55))
+  expect_equal(resolve_policy_table(d$policy, d$working, "min_age")$min_age, c(60, 55, 58))
+  # (A, 1) twice is a repeated group
+  d$policy$policy_table <- data.table::data.table(est = c("A", "A", "B"), grade = c(1L, 1L, 2L),
+                                                  min_age = c(60, 61, 55))
+  expect_error(resolve_policy_table(d$policy, d$working, "min_age"),
+               "more than one row for the same est \\+ grade.*A \\+ 1")
+})
+
 # =============================================================================
 # .select_personnel_subset() -- relocated from exit_core.R's .select_exits(),
 # now shared by both compute_status_quo_exits() and

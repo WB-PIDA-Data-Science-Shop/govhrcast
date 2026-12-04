@@ -19,8 +19,11 @@ column, plus \code{group_cols} if grouped.  If \code{group_cols} is
 \item{group_cols}{Character vector or \code{NULL} (default).  Columns
 defining hiring groups (e.g. \code{"est_id"}).}
 
-\item{salary_scale}{data.table or \code{NULL} (default).  See
-\code{\link{design_hiring_policy_flow}} for the auto-derivation caveat.}
+\item{salary_scale}{The pay new hires start on, or \code{NULL} (default):
+a data.table or data.frame with one salary column, or
+\code{\link{design_salary_scale}()}'s result.  See
+\code{\link{design_hiring_policy_flow}} for how it is read and the
+auto-derivation caveat.}
 
 \item{removal_strategy}{Character.  \code{"last_hired_first"} (default,
 removes the most recently hired first) or \code{"random"}.  Only

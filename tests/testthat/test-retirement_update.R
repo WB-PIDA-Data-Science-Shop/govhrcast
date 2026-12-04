@@ -31,230 +31,67 @@ create_test_personnel_for_update <- function() {
 # update_contracts_for_retirees()
 # =============================================================================
 
-test_that("update_contracts_for_retirees marks all active contracts pensioner", {
+# The retirees as prepare_retiree_data() gives them: one row per person, their
+# main contract's ID, and their pension
+retirees_for <- function(ids, main_ids, pensions) {
+  data.table(personnel_id = ids, contract_id = main_ids, pension = pensions)
+}
+
+test_that("update_contracts_for_retirees makes the main contract the pension row and ends any other job", {
   contract_dt <- create_test_contracts_for_update()
-  
-  # P001 retires - has 2 active contracts
-  retirees_dt <- data.table(
-    personnel_id = "P001"
-  )
-  
   ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # Both active contracts for P001 become pensioner (Phase 0d: all active → pensioner)
-  expect_equal(result[contract_id == "C002"]$contract_type, "pensioner")
-  expect_equal(result[contract_id == "C002"]$end_date, ref_date)
-  
-  expect_equal(result[contract_id == "C001"]$contract_type, "pensioner")
-  expect_equal(result[contract_id == "C001"]$end_date, ref_date)
-  
-  # Other contracts unchanged
-  expect_equal(result[contract_id == "C003"]$contract_type, "perm")
-  expect_true(is.na(result[contract_id == "C003"]$end_date))
+
+  # P001 retires from two jobs; C002 is the main contract
+  result <- update_contracts_for_retirees(contract_dt, retirees_for("P001", "C002", 4000), ref_date)
+
+  expect_equal(result[contract_id == "C002", .(contract_type, end_date, gross_salary_lcu)],
+               data.table(contract_type = "pensioner", end_date = ref_date, gross_salary_lcu = 4000))
+  # The other job ends, its pay as it was
+  expect_equal(result[contract_id == "C001", .(contract_type, end_date, gross_salary_lcu)],
+               data.table(contract_type = "inactive", end_date = ref_date, gross_salary_lcu = 8000))
+  # Other people unchanged
+  expect_equal(result[contract_id == "C003", contract_type], "perm")
+  expect_true(is.na(result[contract_id == "C003", end_date]))
 })
 
-test_that("update_contracts_for_retirees handles multiple retirees", {
-  contract_dt <- create_test_contracts_for_update()
-  
-  # P001 and P002 retire
-  retirees_dt <- data.table(
-    personnel_id = c("P001", "P002")
-  )
-  
-  ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # P001's primary
-  expect_equal(result[contract_id == "C002"]$contract_type, "pensioner")
-  
-  # P002's only contract
-  expect_equal(result[contract_id == "C003"]$contract_type, "pensioner")
-  
-  # P003 and P004 unchanged
-  expect_equal(result[contract_id == "C005"]$contract_type, "perm")
-  expect_equal(result[contract_id == "C006"]$contract_type, "perm")
+test_that("update_contracts_for_retirees handles several retirees at once", {
+  result <- update_contracts_for_retirees(create_test_contracts_for_update(),
+                                          retirees_for(c("P001", "P002"), c("C002", "C003"), c(4000, 3000)),
+                                          as.Date("2025-01-01"))
+  expect_equal(result[contract_id %in% c("C002", "C003"), gross_salary_lcu], c(4000, 3000))
+  expect_equal(result[contract_id %in% c("C005", "C006"), contract_type], c("perm", "perm"))
 })
 
-test_that("update_contracts_for_retirees marks all active contracts pensioner (start_date fixture)", {
+test_that("update_contracts_for_retirees leaves contracts already off the payroll as they are", {
   contract_dt <- data.table(
     contract_id = c("C001", "C002"),
-    personnel_id = c("P001", "P001"),
-    start_date = as.Date(c("2000-01-01", "2015-01-01")),  # C002 is later
-    end_date = as.Date(c(NA, NA)),
-    gross_salary_lcu = c(10000, 10000),  # Same salary
-    contract_type = c("perm", "perm")
+    personnel_id = "P001",
+    start_date = as.Date(c("2000-01-01", "2010-01-01")),
+    end_date = as.Date(c("2010-01-01", NA)),
+    gross_salary_lcu = c(15000, 10000),
+    contract_type = c("inactive", "perm")
   )
-  
-  retirees_dt <- data.table(personnel_id = "P001")
-  ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # Both active contracts become pensioner (Phase 0d)
-  expect_equal(result[contract_id == "C002"]$contract_type, "pensioner")
-  expect_equal(result[contract_id == "C001"]$contract_type, "pensioner")
-})
-
-test_that("update_contracts_for_retirees marks all active contracts pensioner (salary fixture)", {
-  contract_dt <- data.table(
-    contract_id = c("C001", "C002"),
-    personnel_id = c("P001", "P001"),
-    start_date = as.Date(c("2015-01-01", "2015-01-01")),  # Same start
-    end_date = as.Date(c(NA, NA)),
-    gross_salary_lcu = c(8000, 12000),  # C002 higher
-    contract_type = c("perm", "perm")
-  )
-  
-  retirees_dt <- data.table(personnel_id = "P001")
-  ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # Both active contracts become pensioner (Phase 0d)
-  expect_equal(result[contract_id == "C002"]$contract_type, "pensioner")
-  expect_equal(result[contract_id == "C001"]$contract_type, "pensioner")
-})
-
-test_that("update_contracts_for_retirees marks all active contracts pensioner (contract_id fixture)", {
-  contract_dt <- data.table(
-    contract_id = c("C003", "C001", "C002"),  # Intentionally unordered
-    personnel_id = c("P001", "P001", "P001"),
-    start_date = as.Date(c("2015-01-01", "2015-01-01", "2015-01-01")),  # All same
-    end_date = as.Date(c(NA, NA, NA)),
-    gross_salary_lcu = c(10000, 10000, 10000),  # All same
-    contract_type = c("perm", "perm", "perm")
-  )
-  
-  retirees_dt <- data.table(personnel_id = "P001")
-  ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # All three active contracts become pensioner (Phase 0d)
-  expect_equal(result[contract_id == "C001"]$contract_type, "pensioner")
-  expect_equal(result[contract_id == "C002"]$contract_type, "pensioner")
-  expect_equal(result[contract_id == "C003"]$contract_type, "pensioner")
-})
-
-test_that("update_contracts_for_retirees only updates active contracts", {
-  contract_dt <- data.table(
-    contract_id = c("C001", "C002", "C003"),
-    personnel_id = c("P001", "P001", "P001"),
-    start_date = as.Date(c("2000-01-01", "2010-01-01", "2015-01-01")),
-    end_date = as.Date(c("2010-01-01", NA, NA)),  # C001 already ended
-    gross_salary_lcu = c(15000, 10000, 8000),
-    contract_type = c("inactive", "perm", "perm")
-  )
-  
-  retirees_dt <- data.table(personnel_id = "P001")
-  ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # C001 should remain inactive (already closed — not overwritten)
-  expect_equal(result[contract_id == "C001"]$contract_type, "inactive")
-  expect_equal(result[contract_id == "C001"]$end_date, as.Date("2010-01-01"))
-  
-  # Both active contracts become pensioner (Phase 0d: all active → pensioner)
-  expect_equal(result[contract_id == "C003"]$contract_type, "pensioner")
-  expect_equal(result[contract_id == "C002"]$contract_type, "pensioner")
-})
-
-test_that("update_contracts_for_retirees handles single contract per retiree", {
-  contract_dt <- data.table(
-    contract_id = c("C001", "C002"),
-    personnel_id = c("P001", "P002"),
-    start_date = as.Date(c("2000-01-01", "2005-01-01")),
-    end_date = as.Date(c(NA, NA)),
-    gross_salary_lcu = c(10000, 9000),
-    contract_type = c("perm", "perm")
-  )
-  
-  retirees_dt <- data.table(personnel_id = "P001")
-  ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # P001's only contract becomes pensioner
-  expect_equal(result[contract_id == "C001"]$contract_type, "pensioner")
-  expect_equal(result[contract_id == "C001"]$end_date, ref_date)
-  
-  # P002 unchanged
-  expect_equal(result[contract_id == "C002"]$contract_type, "perm")
-  expect_true(is.na(result[contract_id == "C002"]$end_date))
+  result <- update_contracts_for_retirees(contract_dt, retirees_for("P001", "C002", 5000),
+                                          as.Date("2025-01-01"))
+  expect_equal(result[contract_id == "C001", .(contract_type, end_date, gross_salary_lcu)],
+               data.table(contract_type = "inactive", end_date = as.Date("2010-01-01"),
+                          gross_salary_lcu = 15000))
+  expect_equal(result[contract_id == "C002", contract_type], "pensioner")
 })
 
 test_that("update_contracts_for_retirees handles empty retirees list", {
   contract_dt <- create_test_contracts_for_update()
-  
-  retirees_dt <- data.table(personnel_id = character())
-  ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # Nothing should change
-  expect_equal(nrow(result), nrow(contract_dt))
-  expect_true(all(result$contract_type %in% c("perm", "inactive")))
+  result <- update_contracts_for_retirees(contract_dt, retirees_for(character(0), character(0), numeric(0)),
+                                          as.Date("2025-01-01"))
+  expect_equal(result, create_test_contracts_for_update())
 })
 
 test_that("update_contracts_for_retirees modifies input data.table in place", {
   contract_dt <- create_test_contracts_for_update()
-  original_contract_dt <- copy(contract_dt)
-  
-  retirees_dt <- data.table(personnel_id = "P001")
-  ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # Input should be modified (same object returned)
+  result <- update_contracts_for_retirees(contract_dt, retirees_for("P001", "C002", 4000),
+                                          as.Date("2025-01-01"))
   expect_true(identical(contract_dt, result))
-  
-  # Should have changes compared to original
-  expect_false(identical(contract_dt, original_contract_dt))
   expect_true(any(contract_dt$contract_type == "pensioner"))
-})
-
-test_that("update_contracts_for_retirees handles NA salaries (all active become pensioner)", {
-  contract_dt <- data.table(
-    contract_id = c("C001", "C002"),
-    personnel_id = c("P001", "P001"),
-    start_date = as.Date(c("2015-01-01", "2015-01-01")),
-    end_date = as.Date(c(NA, NA)),
-    gross_salary_lcu = c(10000, NA),  # C002 has NA salary
-    contract_type = c("perm", "perm")
-  )
-  
-  retirees_dt <- data.table(personnel_id = "P001")
-  ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # Both active contracts become pensioner (Phase 0d)
-  expect_equal(result[contract_id == "C001"]$contract_type, "pensioner")
-  expect_equal(result[contract_id == "C002"]$contract_type, "pensioner")
-})
-
-test_that("update_contracts_for_retirees handles retiree with no active contracts", {
-  contract_dt <- data.table(
-    contract_id = c("C001", "C002"),
-    personnel_id = c("P001", "P002"),
-    start_date = as.Date(c("2000-01-01", "2005-01-01")),
-    end_date = as.Date(c("2020-01-01", NA)),  # P001's contract ended
-    gross_salary_lcu = c(10000, 9000),
-    contract_type = c("inactive", "perm")
-  )
-  
-  retirees_dt <- data.table(personnel_id = "P001")  # But has no active contracts
-  ref_date <- as.Date("2025-01-01")
-  
-  result <- update_contracts_for_retirees(contract_dt, retirees_dt, ref_date)
-  
-  # P001's inactive contract is not overwritten (already closed)
-  expect_equal(result[contract_id == "C001"]$contract_type, "inactive")
-  expect_equal(result[contract_id == "C002"]$contract_type, "perm")
 })
 
 # =============================================================================

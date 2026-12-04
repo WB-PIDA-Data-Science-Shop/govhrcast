@@ -68,97 +68,61 @@ The status quo run holds every process at its historically observed rate. Retire
 
 ```{r}
 
-# Salary scale: mean salary per establishment x paygrade at baseline
-salary_scale_dt <- bra_hrmis_contract[
-  ref_date == as.Date("2017-09-01"),
-  .(gross_salary_lcu = mean(gross_salary_lcu, na.rm = TRUE)),
-  by = .(est_id, paygrade)
-]
+baseline <- as.Date("2017-09-01")
 
-# Historical exit rates — one row per establishment
-exit_dt <- estimate_historical_exit_rates(
-  panel_contract_dt  = bra_hrmis_contract,
-  panel_personnel_dt = bra_hrmis_personnel,
-  group_cols         = "est_id"
-)
-
-# Historical movement baseline
-movement_dt <- govhrcast:::estimate_movement_baseline(
-  contract_dt = bra_hrmis_contract,
-  group_cols  = c("est_id", "paygrade")
+# Pay table: mean gross pay per establishment x paygrade at the baseline
+salary_scale_dt <- estimate_baseline_salary_scale(
+  bra_hrmis_contract,
+  baseline_date = baseline,
+  group_cols    = c("est_id", "paygrade"),
+  na.rm         = TRUE
 )
 
 statusquo_sim <- simulate_horizon(
   contract_dt     = bra_hrmis_contract,
   personnel_dt    = bra_hrmis_personnel,
   salary_scale_dt = salary_scale_dt,
+  n_periods       = 5,
+  baseline_date   = baseline,
 
-  retirement_policy = list(
-    group_cols   = NULL,
-    policy_table = NULL,
-    defaults     = list(
-      eligibility_type = "age_only",
-      min_age          = 60,
-      pension_type     = "rate",
-      pension_rate     = 0.15,
-      active_types     = c("permanent", "short-term", "fixed-term")
-    )
+  # Retire at 60, on a pension of 15% of final pay
+  retirement_policy = design_retirement_policy_eligibility(
+    rule    = retirement_rule_age(60),
+    pension = pension_rate(0.15)
   ),
-
-  exit_policy = list(
-    group_cols   = "est_id",
-    policy_table = exit_dt,
-    defaults     = list(
-      exit_rate    = mean(exit_dt$exit_rate, na.rm = TRUE),
-      active_types = c("permanent", "short-term", "fixed-term")
-    )
+  # Each establishment's exit rate, estimated from the panel
+  exit_policy = design_exit_policy_status_quo(group_cols = "est_id"),
+  # Promotions at the rates seen in the panel, paid from the pay table
+  movement_policy = design_movement_policy_status_quo(
+    group_cols    = c("est_id", "paygrade"),
+    movement_type = "promotion"
   ),
+  # Hiring at the rates seen in the panel
+  hiring_policy = design_hiring_policy_status_quo(group_cols = c("est_id", "paygrade")),
 
-  movement_policy = list(
-    group_cols   = c("est_id", "paygrade"),
-    policy_table = movement_dt,
-    defaults     = list(
-      movement_rate      = 0,
-      movement_strategy  = "tenure",
-      active_types       = "permanent",
-      salary_update_rule = "scale"
-    )
-  ),
-
-  hiring_policy = list(
-    mode         = "status_quo",
-    group_cols   = c("est_id", "paygrade"),
-    salary_scale = salary_scale_dt,
-    rate_mult    = 1
-  ),
-
-  salary_growth_rate = 0.04,
-  ref_date           = as.Date("2017-09-01"),
-  age_col            = "age",
-  tenure_col         = "personnel_tenure",
-  hire_date_col      = "first_employment_date",
-  n_periods          = 5,
-  salary_col         = "gross_salary_lcu",
-  scenario_name      = "status_quo"
+  salary_growth_rate  = 0.04,
+  column_spec_args    = define_column_spec(hire_date_col = "first_employment_date"),
+  output_control_args = define_output_control(scenario_name = "status_quo"),
+  seed                = 1
 )
 
 ```
 
 
 ### Projection output
-simulate_horizon() returns a horizon object. The $summary_dt element contains one row per simulation period with key workforce and wage bill statistics.
+simulate_horizon() returns a horizon object. The $comparison element contains one row per simulation period with key workforce and wage bill statistics.
 
 
 ```{r}
 
-statusquo_sim$summary_dt
+print(statusquo_sim$comparison)
 
 ```
 
 
 ### How it works
 
-simulate_horizon() chains four options modules (set any to NULL if you prefer) over each projection period in a fixed sequence:
+simulate_horizon() chains five optional modules (set any to NULL if you prefer) over each projection period in a fixed sequence:
 
 ```{r workflow-diagram, echo = FALSE, results = "asis"}
 cat("
@@ -166,9 +130,10 @@ cat("
 flowchart TD
     A[\"Contract & Personnel data\"] --> B[\"simulate_retirement()\"]
     B --> C[\"simulate_exits()\"]
-    C --> D[\"simulate_hiring()\"]
-    D --> E[\"simulate_promotions_transfers()\"]
-    E --> F{Next period?}
+    C --> D[\"simulate_promotions_transfers()\"]
+    D --> E[\"simulate_hiring()\"]
+    E --> H[\"simulate_allowances()\"]
+    H --> F{Next period?}
     F -- Yes --> B
     F -- No --> G[\"horizon object\"]
 \`\`\`
@@ -204,7 +169,7 @@ Scenarios are compared by running `simulate_horizon()` multiple times with diffe
 Every module follows the same three-slot policy format:
 
 
-```{r}
+```{r, eval = FALSE}
 
 list(
   group_cols   = "est_id",          # grouping variables — NULL for uniform policy

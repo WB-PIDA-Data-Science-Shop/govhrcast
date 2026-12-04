@@ -26,10 +26,15 @@ some rates edited.
 Arguments shared by all three:
 \itemize{
 \item \code{exit_strategy} -- who leaves first within a group:
-\code{"random"} (default), or the name of a numeric column in the
-contract data, in which case the lowest values leave first (e.g.
-\code{"gross_salary_lcu"} for lowest-paid first).  An unknown column
-name falls back to random.
+\code{"random"} (default), or the name of one or more numeric columns
+in the contract data, in which case the lowest values leave first (e.g.
+\code{"gross_salary_lcu"} for lowest-paid first).  Several columns are
+added up on each contract, a blank counting as 0, so
+\code{c("base_salary_lcu", "seniority_lcu")} ranks by both parts of pay
+together.  A person with several contracts is ranked by their largest,
+and someone with no value on any contract leaves first.  A column the
+contract data does not have stops \code{simulate_exits()}; \code{"random"}
+cannot be mixed with column names.
 \item \code{active_types} -- which \code{contract_type} values can exit.
 Default \code{c("permanent", "fixed-term", "short-term")}, the
 harmonized \code{govhr} values.  These must match the values actually

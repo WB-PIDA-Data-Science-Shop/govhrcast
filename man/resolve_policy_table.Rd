@@ -35,6 +35,10 @@ The result is a named list of vectors, each of length
 \code{nrow(working_dt)}, ready to be assigned as columns on the working
 data.table.  Parameters absent from both \code{defaults} and
 \code{policy_table} are silently omitted.
+
+\code{policy_table} must have one row per group: a group listed twice stops
+with an error naming it, because its rows would get two values each and
+every value after them would land on the wrong row.
 }
 \examples{
 \dontrun{

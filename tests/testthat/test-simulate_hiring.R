@@ -451,6 +451,49 @@ test_that("simulate_hiring() in status-quo mode requires the historical rate tab
                "squorate_dt .* is required for mode 'status_quo'")
 })
 
+# =============================================================================
+# A hiring table must have one row per group
+# =============================================================================
+# Each row of the demand becomes its own round of hiring or letting go, so a
+# group listed twice is acted on twice.
+
+# 25 active staff across HR (9), IT (8) and Finance (8); HR is listed twice
+# in whichever table the test builds.
+hire_in <- function(policy, leavers_dt = NULL) {
+  d <- create_complete_test_data()
+  policy$salary_scale <- data.table(department = c("HR", "IT", "Finance"), gross_salary_lcu = 1000)
+  simulate_hiring(d$contract_dt, d$personnel_dt, policy, leavers_dt, as.Date("2024-06-01"))
+}
+hr_twice <- function(col, value) {
+  data.table(department = c("HR", "HR", "IT", "Finance"), value)[, (col) := value][, c("department", col), with = FALSE]
+}
+
+test_that("stock hiring stops when a group has two targets, instead of cutting it twice", {
+  # HR's target of 5 from 9 staff, listed twice, let 8 people go and left 1
+  targets <- hr_twice("target_stock", c(5, 5, 8, 8))
+  expect_error(hire_in(list(mode = "stock", group_cols = "department", stock_targets = targets)),
+               "stock_targets has more than one row for the same department.*HR")
+})
+
+test_that("status-quo hiring stops when a group has two rates", {
+  rates <- hr_twice("hiring_rate", 0.2)
+  expect_error(hire_in(list(mode = "status_quo", group_cols = "department", squorate_dt = rates)),
+               "squorate_dt has more than one row for the same department.*HR")
+})
+
+test_that("status-quo hiring with no groups stops when the rate table has more than one row", {
+  expect_error(hire_in(list(mode = "status_quo", group_cols = NULL,
+                            squorate_dt = data.table(hiring_rate = c(0.2, 0.3)))),
+               "squorate_dt must have one row")
+})
+
+test_that("flow hiring stops when a group has two replacement rates", {
+  leavers <- data.table(personnel_id = paste0("P", 1:5), department = c("HR", "HR", "IT", "IT", "Finance"))
+  rates   <- hr_twice("replacement_rate", 1)
+  expect_error(hire_in(list(mode = "flow", group_cols = "department", replacement_rate = rates), leavers),
+               "replacement_rate has more than one row for the same department.*HR")
+})
+
 test_that("flow hiring leaves the caller's retirees table unchanged (custom ID column)", {
   # Everything keyed by a non-default ID column name, "pid"
   ids <- sprintf("S%02d", 1:10)

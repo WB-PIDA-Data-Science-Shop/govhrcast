@@ -243,7 +243,7 @@ test_that("compute_movement_demand scrubs destinations not in salary_scale", {
       salary_scale_dt = scale_no_g1,
       as_of_date        = "2016-01-01"
     ),
-    "Scrubbed"
+    "move[(]s[)] to groups a pay table has no pay for"
   )
   # G2->G1 should no longer appear
   expect_equal(nrow(dm[to_group == "G1"]), 0L)
@@ -509,7 +509,7 @@ test_that("the main contract rule reads the caller's own column names", {
                        c("pid", "snap", "cid", "inicio", "fim", "tipo", "bruto"))
   spec <- define_column_spec(personnel_id_col = "pid", ref_date_col = "snap", contract_id_col = "cid",
                              start_date_col = "inicio", end_date_col = "fim",
-                             contract_type_col = "tipo", salary_col = "bruto")
+                             contract_type_col = "tipo", salary_cols = "bruto")
   expect_equal(estimate_historical_movement_rates(renamed, "est_id", spec)$from_group, "E2")
 })
 

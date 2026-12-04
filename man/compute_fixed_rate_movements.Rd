@@ -18,7 +18,9 @@ compute_fixed_rate_movements(
 
 \item{personnel_dt}{data.table.  Current personnel data.}
 
-\item{salary_scale_dt}{data.table.  Pay table; defines valid destination groups.}
+\item{salary_scale_dt}{The pay tables: a data.table or data.frame (one
+salary column), or \code{\link{design_salary_scale}()}'s list.  They set
+the valid destination groups.}
 
 \item{policy_params}{List.  Canonical three-slot movement policy specification.
 Keys consumed: \code{group_cols}, \code{defaults$movement_rate}.}
@@ -39,6 +41,9 @@ Applies a single scalar \code{movement_rate} from
 Called by \code{\link{simulate_promotions_transfers}} when
 \code{policy_params$policy_table} is \code{NULL} and estimation from a
 multi-snapshot panel fails or finds zero transitions.  Movers are distributed
-uniformly across all valid destination groups in \code{salary_scale_dt}.
+uniformly across all valid destination groups: the groups listed in any pay
+table holding every group column (so a group nobody is in yet can be
+reached) and the groups on the payroll, kept where every pay table can price
+them (see \code{.find_priced_groups()}).
 }
 \keyword{internal}

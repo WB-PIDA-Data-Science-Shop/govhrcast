@@ -46,6 +46,11 @@ a supplementary allowance module.
 ``` r
 library(govhrcast)
 library(data.table)
+#> 
+#> Attaching package: 'data.table'
+#> The following object is masked from 'package:base':
+#> 
+#>     %notin%
 
 # Contract module — one row per contract per snapshot
 head(bra_hrmis_contract[ref_date == as.Date("2017-09-01"),
@@ -85,7 +90,7 @@ head(bra_hrmis_personnel[ref_date == as.Date("2017-09-01"),
 head(bra_hrmis_allowance[ref_date == as.Date("2017-09-01"),
                          .(personnel_id, contract_id, allowance_type, allowance_lcu)])
 #>    personnel_id contract_id                    allowance_type allowance_lcu
-#>          <char>      <char>                            <char>        <char>
+#>          <char>      <char>                            <char>         <num>
 #> 1:  21060525453       34448           ADICIONAL_TEMPO_SERVICO             0
 #> 2:  21060525453       34448                          COMISSAO             0
 #> 3:  21060525453       34448                 ABONO_PERMANENCIA             0
@@ -104,109 +109,152 @@ matrix.
 
 ``` r
 
-# Salary scale: mean salary per establishment x paygrade at baseline
-salary_scale_dt <- bra_hrmis_contract[
-  ref_date == as.Date("2017-09-01"),
-  .(gross_salary_lcu = mean(gross_salary_lcu, na.rm = TRUE)),
-  by = .(est_id, paygrade)
-]
+baseline <- as.Date("2017-09-01")
 
-# Historical exit rates — one row per establishment
-exit_dt <- estimate_historical_exit_rates(
-  panel_contract_dt  = bra_hrmis_contract,
-  panel_personnel_dt = bra_hrmis_personnel,
-  group_cols         = "est_id"
-)
-
-# Historical movement baseline
-movement_dt <- govhrcast:::estimate_movement_baseline(
-  contract_dt = bra_hrmis_contract,
-  group_cols  = c("est_id", "paygrade")
+# Pay table: mean gross pay per establishment x paygrade at the baseline
+salary_scale_dt <- estimate_baseline_salary_scale(
+  bra_hrmis_contract,
+  baseline_date = baseline,
+  group_cols    = c("est_id", "paygrade"),
+  na.rm         = TRUE
 )
 
 statusquo_sim <- simulate_horizon(
   contract_dt     = bra_hrmis_contract,
   personnel_dt    = bra_hrmis_personnel,
   salary_scale_dt = salary_scale_dt,
+  n_periods       = 5,
+  baseline_date   = baseline,
 
-  retirement_policy = list(
-    group_cols   = NULL,
-    policy_table = NULL,
-    defaults     = list(
-      eligibility_type = "age_only",
-      min_age          = 60,
-      pension_type     = "rate",
-      pension_rate     = 0.15,
-      active_types     = c("permanent", "short-term", "fixed-term")
-    )
+  # Retire at 60, on a pension of 15% of final pay
+  retirement_policy = design_retirement_policy_eligibility(
+    rule    = retirement_rule_age(60),
+    pension = pension_rate(0.15)
   ),
-
-  exit_policy = list(
-    group_cols   = "est_id",
-    policy_table = exit_dt,
-    defaults     = list(
-      exit_rate    = mean(exit_dt$exit_rate, na.rm = TRUE),
-      active_types = c("permanent", "short-term", "fixed-term")
-    )
+  # Each establishment's exit rate, estimated from the panel
+  exit_policy = design_exit_policy_status_quo(group_cols = "est_id"),
+  # Promotions at the rates seen in the panel, paid from the pay table
+  movement_policy = design_movement_policy_status_quo(
+    group_cols    = c("est_id", "paygrade"),
+    movement_type = "promotion"
   ),
+  # Hiring at the rates seen in the panel
+  hiring_policy = design_hiring_policy_status_quo(group_cols = c("est_id", "paygrade")),
 
-  movement_policy = list(
-    group_cols   = c("est_id", "paygrade"),
-    policy_table = movement_dt,
-    defaults     = list(
-      movement_rate      = 0,
-      movement_strategy  = "tenure",
-      active_types       = "permanent",
-      salary_update_rule = "scale"
-    )
-  ),
-
-  hiring_policy = list(
-    mode         = "status_quo",
-    group_cols   = c("est_id", "paygrade"),
-    salary_scale = salary_scale_dt,
-    rate_mult    = 1
-  ),
-
-  salary_growth_rate = 0.04,
-  ref_date           = as.Date("2017-09-01"),
-  age_col            = "age",
-  tenure_col         = "personnel_tenure",
-  hire_date_col      = "first_employment_date",
-  n_periods          = 5,
-  salary_col         = "gross_salary_lcu",
-  scenario_name      = "status_quo"
+  salary_growth_rate  = 0.04,
+  column_spec_args    = define_column_spec(hire_date_col = "first_employment_date"),
+  output_control_args = define_output_control(scenario_name = "status_quo"),
+  seed                = 1
 )
+#> simulate_horizon: movement: 41 group(s) on the payroll have no rate in the table (SECRETARIA DE ESTADO DA SAUDE||E, SEC DE ESTADO DA AGRICULTURA PECUARIA PESCA E AQUICULTURA||C, SECRETARIA DE ESTADO DA FAZENDA||4, DEPARTAMENTO DE ESTRADAS DE RODAGEM||D, SECRETARIA DE ESTADO DA EDUCACAO||F, ...). Nobody moves out of them.
 #> Scrubbed 8 transition(s) where to_group not found in salary_scale_dt.
-#> Scrubbed 8 transition(s) where to_group not found in salary_scale_dt.
-#> Scrubbed 8 transition(s) where to_group not found in salary_scale_dt.
-#> Scrubbed 8 transition(s) where to_group not found in salary_scale_dt.
-#> Scrubbed 8 transition(s) where to_group not found in salary_scale_dt.
+#> Scrubbed 7 transition(s) where to_group not found in salary_scale_dt.
+#> Scrubbed 7 transition(s) where to_group not found in salary_scale_dt.
+#> Scrubbed 7 transition(s) where to_group not found in salary_scale_dt.
+#> Scrubbed 7 transition(s) where to_group not found in salary_scale_dt.
 ```
 
 ### Projection output
 
-simulate_horizon() returns a horizon object. The \$summary_dt element
+simulate_horizon() returns a horizon object. The \$comparison element
 contains one row per simulation period with key workforce and wage bill
 statistics.
 
 ``` r
 
-statusquo_sim$summary_dt
+print(statusquo_sim$comparison)
+#>    scenario_id scenario_label is_baseline period period_start_date
+#>         <char>         <char>      <lgcl>  <int>            <Date>
+#> 1:  status_quo     status_quo       FALSE      1        2017-09-01
+#> 2:  status_quo     status_quo       FALSE      2        2018-09-01
+#> 3:  status_quo     status_quo       FALSE      3        2019-09-01
+#> 4:  status_quo     status_quo       FALSE      4        2020-09-01
+#> 5:  status_quo     status_quo       FALSE      5        2021-09-01
+#>    period_end_date n_headcount_start wage_bill_start n_exits exit_savings
+#>             <Date>             <int>           <num>   <int>        <num>
+#> 1:      2018-09-01               928         3736386      96    400196.19
+#> 2:      2019-09-01               874         3534917      16     74527.26
+#> 3:      2020-09-01               933         3764089      19     98665.84
+#> 4:      2021-09-01              1038         4184472      18     80669.79
+#> 5:      2022-09-01              1246         5092981      15     63063.53
+#>    n_non_ret_exits non_ret_exit_savings pension_cost_new pension_cost_total
+#>              <int>                <num>            <num>              <num>
+#> 1:              28            125063.40         60029.43            2820747
+#> 2:              30            134257.02         11179.09            2945203
+#> 3:              30            105615.44         14799.88            3078403
+#> 4:              31             94585.41         12100.47            3214124
+#> 5:              33            109918.40          9459.53            3352527
+#>    n_promotions n_transfers promotion_effect transfer_effect n_hires
+#>           <int>       <int>            <num>           <num>   <int>
+#> 1:            3           0         7446.311               0      70
+#> 2:            0           0            0.000               0     105
+#> 3:            2           0        -3038.771               0     154
+#> 4:            2           0        -2789.067               0     257
+#> 5:            3           0        -3128.431               0     472
+#>    hiring_effect n_downsized downsizing_savings inflation_effect
+#>            <num>       <int>              <num>            <num>
+#> 1:      180386.2           0                  0         135958.4
+#> 2:      293183.8           0                  0         144772.7
+#> 3:      466761.1           0                  0         160941.2
+#> 4:      890669.4           0                  0         195883.9
+#> 5:     1859859.1           0                  0         271069.2
+#>    n_headcount_end wage_bill_end allowance_cost_end
+#>              <int>         <num>              <num>
+#> 1:             874       3534917                  0
+#> 2:             933       3764089                  0
+#> 3:            1038       4184472                  0
+#> 4:            1246       5092981                  0
+#> 5:            1670       7047799                  0
+#>    exit_savings_pct_of_end_bill non_ret_exit_savings_pct_of_end_bill
+#>                           <num>                                <num>
+#> 1:                  0.113212321                           0.03537944
+#> 2:                  0.019799546                           0.03566786
+#> 3:                  0.023579045                           0.02523985
+#> 4:                  0.015839406                           0.01857172
+#> 5:                  0.008947976                           0.01559613
+#>    promotion_effect_pct_of_end_bill transfer_effect_pct_of_end_bill
+#>                               <num>                           <num>
+#> 1:                     0.0021065021                               0
+#> 2:                     0.0000000000                               0
+#> 3:                    -0.0007262019                               0
+#> 4:                    -0.0005476295                               0
+#> 5:                    -0.0004438877                               0
+#>    hiring_effect_pct_of_end_bill downsizing_savings_pct_of_end_bill
+#>                            <num>                              <num>
+#> 1:                    0.05102981                                  0
+#> 2:                    0.07788970                                  0
+#> 3:                    0.11154600                                  0
+#> 4:                    0.17488175                                  0
+#> 5:                    0.26389220                                  0
+#>    inflation_effect_pct_of_end_bill allowance_cost_start total_wage_bill_start
+#>                               <num>                <num>                 <num>
+#> 1:                       0.03846154                    0               3736386
+#> 2:                       0.03846154                    0               3534917
+#> 3:                       0.03846154                    0               3764089
+#> 4:                       0.03846154                    0               4184472
+#> 5:                       0.03846154                    0               5092981
+#>    total_wage_bill_end
+#>                  <num>
+#> 1:             3534917
+#> 2:             3764089
+#> 3:             4184472
+#> 4:             5092981
+#> 5:             7047799
 ```
 
 ### How it works
 
-simulate_horizon() chains four options modules (set any to NULL if you
+simulate_horizon() chains five optional modules (set any to NULL if you
 prefer) over each projection period in a fixed sequence:
 
 ``` mermaid
 flowchart TD
     A["Contract & Personnel data"] --> B["simulate_retirement()"]
     B --> C["simulate_exits()"]
-    C --> D["simulate_hiring()"]
-    D --> E["simulate_promotions_transfers()"]
-    E --> F{Next period?}
+    C --> D["simulate_promotions_transfers()"]
+    D --> E["simulate_hiring()"]
+    E --> H["simulate_allowances()"]
+    H --> F{Next period?}
     F -- Yes --> B
     F -- No --> G["horizon object"]
 ```
@@ -257,74 +305,6 @@ list(
     active_types = c("permanent", "short-term", "fixed-term")
   )
 )
-#> $group_cols
-#> [1] "est_id"
-#> 
-#> $policy_table
-#>                                                           est_id   exit_rate
-#>                                                           <char>       <num>
-#>  1:                                SECRETARIA DE ESTADO DA SAUDE 0.039566450
-#>  2:                           POLICIA CIVIL DO ESTADO DE ALAGOAS 0.019717482
-#>  3:                        CORPO DE BOMBEIROS MILITAR DE ALAGOAS 0.020431065
-#>  4:                             SECRETARIA DE ESTADO DA EDUCACAO 0.059119190
-#>  5:    SEC DE ESTADO DA AGRICULTURA PECUARIA PESCA E AQUICULTURA 0.076620370
-#>  6:        COMPANHIA ALAGOANA DE RECURSOS HUMANOS E PATRIMONIAIS 0.189764556
-#>  7:                              SECRETARIA DE ESTADO DA FAZENDA 0.051882620
-#>  8:                        SERVICOS DE ENGENHARIA DE ALAGOAS S/A 0.111111111
-#>  9:                          DEPARTAMENTO DE ESTRADAS DE RODAGEM 0.042460317
-#> 10: INSTITUTO DE ASSISTENCIA A SAUDE DOS SERVIDORES DO ESTADO DE 0.296296296
-#> 11:        UNIVERSIDADE ESTADUAL DE CIENCIAS DA SAUDE DE ALAGOAS 0.061099092
-#> 12:      INSTITUTO DE TECNOLOGIA EM INFORMATICA E INF DE ALAGOAS 0.118055556
-#> 13:                    SECRETARIA DE ESTADO DA SEGURANCA PUBLICA 0.059817239
-#> 14: SECRETARIA DE ESTADO DA ASSISTENCIA E DESENVOLVIMENTO SOCIAL 0.380952381
-#> 15:     SECRETARIA DE ESTADO DO PLANEJAMENTO GESTAO E PATRIMONIO 0.161748877
-#> 16:                                   POLICIA MILITAR DE ALAGOAS 0.043631685
-#> 17:                                          ALAGOAS PREVIDENCIA 0.204365079
-#> 18:    SECRETARIA DE ESTADO DA MULHER CIDADANIA DIREITOS HUMANOS 0.191666667
-#> 19:                          SECRETARIA DE ESTADO DA COMUNICACAO 0.125000000
-#> 20:                 DEPARTAMENTO ESTADUAL DE TRANSITO DE ALAGOAS 0.026251526
-#> 21:                   SECRETARIA DE ESTADO DO TRABALHO E EMPREGO 0.083333333
-#> 22:                                CONTROLADORIA GERAL DO ESTADO 0.285714286
-#> 23:                                 INSTITUTO ZUMBI DOS PALMARES 0.044444444
-#> 24:              INSTITUTO DO MEIO AMBIENTE DO ESTADO DE ALAGOAS 0.083333333
-#> 25:                                  GABINETE DO VICE GOVERNADOR 0.090909091
-#> 26:  SECRETARIA DE ESTADO DA CIENCIA DA TECNOLOGIA E DA INOVACAO 0.027777778
-#> 27:                                 PROCURADORIA GERAL DO ESTADO 0.027777778
-#> 28:                             UNIVERSIDADE ESTADUAL DE ALAGOAS 0.123313492
-#> 29:                     FUNDACAO DE AMPARO A PESQUISA DE ALAGOAS 0.075757576
-#> 30:   SECRETARIA DE ESTADO DO PLANEJAMENTO E DESENVOLV ECONOMICO 0.106250000
-#> 31:    SECRETARIA DE ESTADO DO MEIO AMBIENTE E RECURSOS HIDRICOS 0.058333333
-#> 32:            SECRETARIA DE ESTADO DO DESENVOLVIMENTO ECONOMICO 0.083333333
-#> 33:                      SECRETARIA DE ESTADO DA INFRA ESTRUTURA 0.110119048
-#> 34:  SECRETARIA DE ESTADO DO DESENVOLVIMENTO ECONOMICO E TURISMO 0.272727273
-#> 35:                                  GABINETE MILITAR DO GOVERNO 0.000000000
-#> 36:                DEFENSORIA PUBLICA GERAL DO ESTADO DE ALAGOAS 0.366666667
-#> 37: AGENCIA REGULADORA DE SERVICOS PUBLICOS DO ESTADO DE ALAGOAS 0.666666667
-#> 38:                                               GABINETE CIVIL 0.281250000
-#> 39:               INSTITUTO DE METROLOGIA E QUALIDADE DE ALAGOAS 0.250000000
-#> 40:  AGENCIA DE DEFESA E INSPECAO AGROPECUARIA ESTADO DE ALAGOAS 0.018181818
-#> 41:                                AGENCIA DE FOMENTO DE ALAGOAS 0.100000000
-#> 42:                              SECRETARIA DE ESTADO DA CULTURA 0.500000000
-#> 43:                    DIRETORIA DE TEATROS DO ESTADO DE ALAGOAS 0.166666667
-#> 44:                         PERICIA OFICIAL DO ESTADO DE ALAGOAS 0.031250000
-#> 45:                                       GABINETE DO GOVERNADOR 0.000000000
-#> 46:        SUPERINTENDENCIA GERAL DE ADMINISTRACAO PENITENCIARIA 0.030303030
-#> 47:                     PROCURADORIA JUNTO AO TRIBUNAL DE CONTAS 0.500000000
-#> 48:                SECRETARIA DE ESTADO DE PREVENCAO A VIOLENCIA 0.222222222
-#> 49:               AGENCIA DE MODERNIZACAO DA GESTAO DE PROCESSOS 0.071428571
-#> 50:    SECRETARIA DE ESTADO DE RESSOCIALIZACAO E INCLUSAO SOCIAL 0.009090909
-#> 51:            SECRETARIA DE ESTADO DO ESPORTE LAZER E JUVENTUDE 0.000000000
-#> 52:        INSTITUTO DE INOVACAO PARA O DESENV RURAL SUSTENTAVEL 0.500000000
-#> 53:  SECRETARIA DE ESTADO DE TRANSPORTE E DESENVOLVIMENTO URBANO 0.000000000
-#>                                                           est_id   exit_rate
-#>                                                           <char>       <num>
-#> 
-#> $defaults
-#> $defaults$exit_rate
-#> [1] 0.05
-#> 
-#> $defaults$active_types
-#> [1] "permanent"  "short-term" "fixed-term"
 ```
 
 Groups absent from policy_table automatically inherit the corresponding

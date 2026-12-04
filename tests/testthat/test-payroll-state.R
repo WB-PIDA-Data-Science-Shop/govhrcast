@@ -40,6 +40,14 @@ state_fixture <- function() {
 # The simulated years in returned microdata (it starts with the input up to start)
 projected <- function(dt) dt[ref_date > start]
 
+# Runs that simulate allowances use the fixture with its pay as base pay
+# (see helper-base-pay.R)
+as_base_pay <- function(d) {
+  rename_to_base_pay(d$c)
+  rename_to_base_pay(d$s)
+  d
+}
+
 horizon_run <- function(d, ..., n_periods = 1L) {
   simulate_horizon(d$c, d$p, d$s, n_periods = n_periods, baseline_date = start,
                    retirement_policy = NULL, seed = 1L,
@@ -85,16 +93,23 @@ test_that("no message when every pensioner has a pension amount", {
 test_that("someone with a pension and a working contract stays a person in the projection", {
   run <- suppressMessages(horizon_run(state_fixture()))
   expect_true("both" %in% projected(run$personnel_dt)$personnel_id)
-  expect_equal(projected(run$contract_dt)[personnel_id == "both", contract_type], "permanent")
-  # Pure pensioners leave the working tables
-  gone <- c("two_rows", "no_pay", "typed_row", "type_only")
-  expect_false(any(gone %in% projected(run$personnel_dt)$personnel_id))
-  expect_false(any(gone %in% projected(run$contract_dt)$personnel_id))
+  # Their working contract stays on the payroll; their pension row stays a pension row
+  expect_setequal(projected(run$contract_dt)[personnel_id == "both", contract_type],
+                  c("pensioner", "permanent"))
+  # Pure pensioners stay in the tables as pensioners, off the payroll
+  pensioners <- c("two_rows", "no_pay", "typed_row", "type_only")
+  expect_true(all(projected(run$contract_dt)[personnel_id %in% pensioners, contract_type] == "pensioner"))
+  expect_setequal(unique(projected(run$contract_dt)[contract_type == "pensioner", personnel_id]),
+                  c("both", pensioners))
+  expect_true(all(projected(run$personnel_dt)[personnel_id %in% pensioners, employment_status] == "pensioner"))
+  expect_setequal(unique(projected(run$personnel_dt)[personnel_id %in% pensioners, personnel_id]), pensioners)
 })
 
 test_that("a blank contract type on someone who is not active is off the payroll", {
   run <- suppressMessages(horizon_run(state_fixture()))
-  expect_equal(projected(run$contract_dt)[personnel_id == "inactive_blank", contract_type], "inactive")
+  # Off the payroll and not a pension, so they have left: not in the projected years
+  expect_false("inactive_blank" %in% projected(run$contract_dt)$personnel_id)
+  expect_equal(run$comparison$wage_bill_start, 2500)
 })
 
 test_that("the caller's tables keep their blank types", {
@@ -119,12 +134,13 @@ test_that("staff with a blank contract type can exit", {
   expect_equal(run$comparison$non_ret_exit_savings, 2500)
   expect_equal(run$comparison$n_headcount_end, 0L)
   expect_equal(run$comparison$wage_bill_end, 0)
-  expect_equal(projected(run$contract_dt)[personnel_id == "blank_type", contract_type], "inactive")
+  expect_false("blank_type" %in% projected(run$contract_dt)$personnel_id)
 })
 
 test_that("staff with a blank contract type get allowances; pensioners and leavers do not", {
   allowance <- design_allowance_policy_adjustment(data.table(allowance_type = "a", amount = 10))
-  run <- suppressMessages(horizon_run(state_fixture(), allowance_policy = allowance))
+  run <- suppressMessages(horizon_run(as_base_pay(state_fixture()), allowance_policy = allowance,
+                                      column_spec_args = base_pay_spec))
   expect_equal(run$comparison$allowance_cost_end, 30)
 })
 
@@ -205,9 +221,9 @@ test_that("downsizing takes people off the payroll and the wage bill says so", {
   expect_equal(cmp$wage_bill_end, c(1900, 1900))
   expect_equal(cmp$n_hires, c(0L, 0L))
   expect_equal(cmp$hiring_effect, c(0, 0))
-  year1 <- projected(run$contract_dt)[ref_date == min(ref_date) & personnel_id %in% c("P3", "P4")]
-  expect_true(all(year1$contract_type == "inactive"))
-  expect_true(all(year1$end_date == start))
+  # Let go in year 1: in the baseline snapshot, gone from the projected years
+  expect_true(all(c("P3", "P4") %in% run$contract_dt[ref_date == start, personnel_id]))
+  expect_false(any(c("P3", "P4") %in% projected(run$contract_dt)$personnel_id))
 })
 
 test_that("the wage bill decomposition adds up with downsizing and growth", {
@@ -253,7 +269,7 @@ test_that("downsizing leaves a person's pension row alone", {
 
 # -- Simulated retirees ------------------------------------------------------
 
-test_that("simulated retirees get the status pensioner and stop ageing", {
+test_that("simulated retirees get the status pensioner and keep ageing", {
   d <- ended_fixture()
   d$p[, age := c(70, 30)]
   run <- simulate_horizon(d$c, d$p, d$s, n_periods = 1L, baseline_date = start, seed = 1L,
@@ -261,7 +277,7 @@ test_that("simulated retirees get the status pensioner and stop ageing", {
                             retirement_rule_age_tenure(min_age = 60, min_tenure = 1), pension_flat(100)),
                           output_control_args = define_output_control(return_microdata = TRUE))
   expect_equal(projected(run$personnel_dt)[personnel_id == "ended", employment_status], "pensioner")
-  expect_equal(projected(run$personnel_dt)[personnel_id == "ended", age], 70)
+  expect_equal(projected(run$personnel_dt)[personnel_id == "ended", age], 71)
   expect_equal(projected(run$personnel_dt)[personnel_id == "open", employment_status], "active")
 })
 
@@ -283,11 +299,12 @@ test_that("simulate_retirement does not retire someone only because they hold a 
 # -- Allowances --------------------------------------------------------------
 
 test_that("allowances grow in the same year as pay", {
-  d <- downsize_fixture()
+  d <- as_base_pay(downsize_fixture())
   allowance <- design_allowance_policy_adjustment(data.table(allowance_type = "a", amount = 10))
   cmp <- simulate_horizon(d$c, d$p, d$s, n_periods = 3L, baseline_date = start, seed = 1L,
                           retirement_policy = NULL, allowance_policy = allowance,
-                          salary_growth_rate = 0.10, allowance_growth_rate = 0.10)$comparison
+                          salary_growth_rate = 0.10, allowance_growth_rate = 0.10,
+                          column_spec_args = base_pay_spec)$comparison
   expect_equal(cmp$allowance_cost_start[1], 40)
   expect_equal(cmp$allowance_cost_end, 40 * 1.10^(1:3))
   expect_equal(cmp$allowance_cost_end / cmp$allowance_cost_end[1],
@@ -295,12 +312,12 @@ test_that("allowances grow in the same year as pay", {
 })
 
 test_that("the amount for unmatched groups grows too", {
-  d <- downsize_fixture()
+  d <- as_base_pay(downsize_fixture())
   allowance <- design_allowance_policy_adjustment(
     data.table(est_id = "E9", allowance_type = "a", amount = 10),
     group_cols = "est_id", unmatched_amount = 5)
   cmp <- simulate_horizon(d$c, d$p, d$s, n_periods = 2L, baseline_date = start, seed = 1L,
                           retirement_policy = NULL, allowance_policy = allowance,
-                          allowance_growth_rate = 0.10)$comparison
+                          allowance_growth_rate = 0.10, column_spec_args = base_pay_spec)$comparison
   expect_equal(cmp$allowance_cost_end, 4 * 5 * 1.10^(1:2))
 })

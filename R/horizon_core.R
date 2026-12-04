@@ -9,12 +9,12 @@
 #' @param retirees_dt A data frame or \code{data.table} containing the employees
 #'   who exited the workforce. If \code{NULL} or empty, the function returns
 #'   \code{0}.
-#' @param salary_col A character string giving the name of the salary variable
-#'   in \code{retirees_dt}. Defaults to \code{"gross_salary_lcu"}.
+#' @param salary_cols Character.  The salary columns, added up (a blank part
+#'   counting as 0).  Defaults to \code{"gross_salary_lcu"}.
 #'
-#' @return A numeric scalar equal to the sum of \code{salary_col} across all
+#' @return A numeric scalar equal to the \code{salary_cols} added up across all
 #'   rows of \code{retirees_dt}. Returns \code{0} if \code{retirees_dt} is
-#'   \code{NULL}, has zero rows, or if \code{salary_col} does not exist.
+#'   \code{NULL}, has zero rows, or holds none of the \code{salary_cols}.
 #'
 #' @examples
 #' \dontrun{
@@ -27,10 +27,9 @@
 #' @export
 #' 
 compute_exit_effect <- function(retirees_dt,
-                                salary_col = "gross_salary_lcu") {
-  if (is.null(retirees_dt) || nrow(retirees_dt) == 0L) return(0)
-  if (!salary_col %in% names(retirees_dt)) return(0)
-  sum(retirees_dt[[salary_col]], na.rm = TRUE)
+                                salary_cols = "gross_salary_lcu") {
+  # Every salary column the retirees have, a blank adding 0
+  .sum_pay(retirees_dt, salary_cols)
 }
 
 
@@ -38,10 +37,11 @@ compute_exit_effect <- function(retirees_dt,
 #'
 #' @description
 #' Computes the net salary change attributable to promotions and transfers in
-#' one simulation period.  Requires \code{movers_dt} to carry a
-#' \code{salary_before} column (pre-move salary, summed across all contracts
-#' per person) and \code{movement_type} (\code{"promotion"} or
-#' \code{"transfer"}).  Post-move salaries are read from \code{contract_dt_after}.
+#' one simulation period: each mover's pay after the move minus their pay
+#' before it.  Requires \code{movers_dt} to carry a \code{salary_before} column
+#' (pay before the move, every salary column added up across all the person's
+#' contracts).  Pay after the move is read from \code{contract_dt_after} the
+#' same way.
 #'
 #' @param movers_dt data.table or \code{NULL}.  Output of
 #'   \code{simulate_promotions_transfers()$movers_dt}.  Must contain columns
@@ -51,7 +51,9 @@ compute_exit_effect <- function(retirees_dt,
 #'   movement step -- used to look up post-move salaries.
 #' @param personnel_id_col Character.  Personnel ID column.  Default:
 #'   \code{"personnel_id"}.
-#' @param salary_col Character.  Salary column.  Default:
+#' @param salary_cols Character.  The salary columns pay is measured in, as in
+#'   \code{\link{define_column_spec}}, added up (a blank part counts as 0);
+#'   columns \code{contract_dt_after} lacks are skipped.  Default:
 #'   \code{"gross_salary_lcu"}.
 #'
 #' @return Named list with one numeric scalar:
@@ -59,7 +61,8 @@ compute_exit_effect <- function(retirees_dt,
 #'     \item{movement}{Net salary change across all movers
 #'       (post-move minus pre-move, summed regardless of movement type).}
 #'   }
-#'   Zero when \code{movers_dt} is \code{NULL} or empty.
+#'   Zero when \code{movers_dt} is \code{NULL} or empty, or when
+#'   \code{contract_dt_after} holds none of the \code{salary_cols}.
 #'
 #' @examples
 #' \dontrun{
@@ -81,17 +84,20 @@ compute_exit_effect <- function(retirees_dt,
 compute_movement_effect <- function(movers_dt,
                                     contract_dt_after,
                                     personnel_id_col = "personnel_id",
-                                    salary_col       = "gross_salary_lcu") {
+                                    salary_cols      = "gross_salary_lcu") {
   zero <- list(movement = 0)
+  cols <- intersect(salary_cols, names(contract_dt_after))
   if (is.null(movers_dt) || nrow(movers_dt) == 0L) return(zero)
   if (!"salary_before" %in% names(movers_dt))       return(zero)
-  if (!salary_col %in% names(contract_dt_after))     return(zero)
+  if (length(cols) == 0L)                            return(zero)
 
-  # Sum post-move salary per person (across all their contracts after move)
+  # Sum post-move salary per person (across all their contracts and every
+  # salary column after the move)
   post_salary_dt <- contract_dt_after[
     get(personnel_id_col) %in% movers_dt[[personnel_id_col]],
-    .(salary_after = sum(get(salary_col), na.rm = TRUE)),
-    by = c(personnel_id_col)
+    .(salary_after = sum(unlist(.SD), na.rm = TRUE)),
+    by = c(personnel_id_col),
+    .SDcols = cols
   ]
 
   # Join pre/post
@@ -110,32 +116,33 @@ compute_movement_effect <- function(movers_dt,
 #'
 #' @description
 #' Returns the total salary cost of new hire contracts created in one
-#' simulation period.  This is a pure function with no side-effects.
+#' simulation period: every salary column added up over every new contract, a
+#' blank part counting as 0.  This is a pure function with no side-effects.
 #'
 #' @param new_hire_contracts_dt data.table or \code{NULL}.  Contract-level
 #'   new hire records returned as \code{new_hire_contracts_dt} by
-#'   \code{simulate_hiring()}.  Must contain the column named by
-#'   \code{salary_col} if non-empty.
-#' @param salary_col Character.  Name of the salary column.  Default:
-#'   \code{"gross_salary_lcu"}.
+#'   \code{simulate_hiring()}, holding pay in the \code{salary_cols} columns.
+#' @param salary_cols Character.  The salary columns pay is measured in, as in
+#'   \code{\link{define_column_spec}}; columns the table lacks are skipped.
+#'   Default: \code{"gross_salary_lcu"}.
 #'
-#' @return Numeric scalar \eqn{\ge 0}: sum of \code{salary_col} across all
-#'   rows in \code{new_hire_contracts_dt}, or \code{0} if \code{NULL} or empty.
+#' @return Numeric scalar \eqn{\ge 0}: the \code{salary_cols} added up across
+#'   all rows of \code{new_hire_contracts_dt}, or \code{0} if \code{NULL}, empty,
+#'   or holding none of them.
 #'
 #' @examples
 #' \dontrun{
 #' library(data.table)
-#' contracts <- data.table(contract_id = "C99", gross_salary_lcu = 40000)
-#' compute_hiring_effect(contracts)  # 40000
+#' contracts <- data.table(contract_id = "C99", base_salary_lcu = 40000, seniority_lcu = 500)
+#' compute_hiring_effect(contracts, c("base_salary_lcu", "seniority_lcu"))  # 40500
 #' compute_hiring_effect(NULL)       # 0
 #' }
 #'
 #' @export
 compute_hiring_effect <- function(new_hire_contracts_dt,
-                                  salary_col = "gross_salary_lcu") {
-  if (is.null(new_hire_contracts_dt) || nrow(new_hire_contracts_dt) == 0L) return(0)
-  if (!salary_col %in% names(new_hire_contracts_dt)) return(0)
-  sum(new_hire_contracts_dt[[salary_col]], na.rm = TRUE)
+                                  salary_cols = "gross_salary_lcu") {
+  # Every salary column the hires have, a blank adding 0
+  .sum_pay(new_hire_contracts_dt, salary_cols)
 }
 
 
@@ -174,13 +181,15 @@ compute_inflation_effect <- function(pre_cola_wage_bill, growth_rate) {
   keep <- c(personnel_id_col, group_cols)
 
   retired <- if (!is.null(retirees_dt) && nrow(retirees_dt) > 0L) retirees_dt[, keep, with = FALSE]
+  # A pension row someone also holds is not the job they left
   exited <- if (!is.null(exits_dt) && nrow(exits_dt) > 0L) {
     get_primary_contract(
-      contract_dt      = contract_dt[get(personnel_id_col) %in% exits_dt[[personnel_id_col]]],
+      contract_dt      = contract_dt[get(personnel_id_col) %in% exits_dt[[personnel_id_col]] &
+                                       !get(column_spec_args$contract_type_col) %in% "pensioner"],
       personnel_id_col = personnel_id_col,
       contract_id_col  = column_spec_args$contract_id_col,
       start_date_col   = column_spec_args$start_date_col,
-      salary_col       = column_spec_args$salary_col
+      salary_cols      = column_spec_args$salary_cols
     )[, keep, with = FALSE]
   }
   data.table::rbindlist(list(retired, exited), use.names = TRUE)
@@ -536,8 +545,11 @@ precompute_new_hire_profile <- function(hiring_policy, contract_dt, personnel_dt
 #' @description
 #' Everything \code{\link{simulate_horizon}()} does before its period loop: it
 #' checks the inputs, fills in the status-quo rates from the full panel, cuts
-#' the data to the starting snapshot, sets existing pensioners aside onto the
-#' pensioner register, fills in age and tenure where they are missing, and
+#' the data to the starting snapshot, puts existing pensioners on the pensioner
+#' register (their pension rows stay in the tables, typed \code{"pensioner"} and
+#' off the payroll, so every simulated year still shows them, and someone with a
+#' pension and nothing on the payroll gets the status \code{"pensioner"}), fills
+#' in age and tenure where they are missing, and
 #' measures what allowances cost at the start.  It returns only what the loop
 #' and the result need.
 #'
@@ -598,7 +610,7 @@ prepare_horizon_inputs <- function(contract_dt,
   # The columns this function reads itself; the modules take the whole spec
   personnel_id_col  <- column_spec_args$personnel_id_col
   ref_date_col      <- column_spec_args$ref_date_col
-  salary_col        <- column_spec_args$salary_col
+  salary_cols       <- column_spec_args$salary_cols
   contract_type_col <- column_spec_args$contract_type_col
   age_col           <- column_spec_args$age_col
   tenure_col        <- column_spec_args$tenure_col
@@ -629,7 +641,15 @@ prepare_horizon_inputs <- function(contract_dt,
   } else {
     personnel_dt <- data.table::copy(personnel_dt)
   }
-  salary_scale_dt <- data.table::copy(salary_scale_dt)
+  # The pay tables, one per salary column, and pay counted twice, checked now so
+  # either stops the run before any work starts
+  salary_scale_dt <- .make_salary_scales(data.table::copy(salary_scale_dt), column_spec_args)
+  # A pay table the hiring policy brings is checked now, not in the first hiring year
+  if (!is.null(hiring_policy$salary_scale)) {
+    .make_salary_scales(hiring_policy$salary_scale, column_spec_args,
+                        "simulate_horizon: hiring_policy$salary_scale")
+  }
+  .check_salary_cols_overlap(salary_cols, column_spec_args$gross_col, !is.null(allowance_policy))
 
   # A panel has at least two snapshots; status-quo policies are estimated from it
   has_panel <- ref_date_col %in% names(contract_dt) &&
@@ -686,22 +706,38 @@ prepare_horizon_inputs <- function(contract_dt,
 
   # Pension rows: the contract type says so, or the person's status does. Every
   # other row is staff, so someone with a pension and a working contract goes on
-  # the register and stays on the payroll. They are set aside here, and leave the
-  # working tables below once they are on the register.
+  # the register and stays on the payroll. The pension rows go on the register
+  # below, and stay in the working tables typed "pensioner", so they are off the
+  # payroll and every simulated year still shows them, their pension in the
+  # salary columns as in the data.
   .pensioner_ids_ <- personnel_dt[get(column_spec_args$status_col) %in% "pensioner"][[personnel_id_col]]
   .is_pension_row_ <- contract_dt[[contract_type_col]] %in% "pensioner" |
     contract_dt[[personnel_id_col]] %in% .pensioner_ids_
   existing_pensioners <- contract_dt[.is_pension_row_]
+  contract_dt[.is_pension_row_, (contract_type_col) := "pensioner"]
 
   # Staff rows with no pay are people the government no longer pays, whose contract
-  # lingers in the data: they must not inflate headcount.
-  contract_dt <- contract_dt[!.is_pension_row_ & !is.na(get(salary_col))]
+  # lingers in the data: they must not inflate headcount. A row with pay in any
+  # salary column stays.
+  contract_dt <- contract_dt[.is_pension_row_ | !is.na(.sum_salary_cols(contract_dt, salary_cols))]
+
+  # Someone with a pension row and nothing on the payroll is a pensioner, whatever
+  # their status says: otherwise they would count as active staff with no job
+  .ids_  <- contract_dt[[personnel_id_col]]
+  .type_ <- contract_dt[[contract_type_col]]
+  .on_pension_only_ <- setdiff(.ids_[.type_ %in% "pensioner"], .ids_[.on_payroll(.type_)])
+  personnel_dt[get(personnel_id_col) %in% .on_pension_only_,
+               (column_spec_args$status_col) := "pensioner"]
 
   # A blank contract type is missing data: staff if the person's status is active,
   # off the payroll otherwise.
   .active_ids_ <- personnel_dt[get(column_spec_args$status_col) %in% "active"][[personnel_id_col]]
   contract_dt[is.na(get(contract_type_col)) & !get(personnel_id_col) %in% .active_ids_,
               (contract_type_col) := "inactive"]
+
+  # Pay left out of the wage bill is reported
+  .report_salary_cols_coverage(contract_dt, contract_type_col, salary_cols,
+                               column_spec_args$gross_col, !is.null(allowance_policy))
 
   # Contracts are renewed past their end date in the projection (decision D3):
   # everyone paid today stays until a module says otherwise.
@@ -725,11 +761,14 @@ prepare_horizon_inputs <- function(contract_dt,
   pensioner_register <- .empty_pensioner_register(personnel_id_col)
 
   # Seed the register from people already retired at baseline_date, so their pensions
-  # appear in period 1's pension_cost_total. Pensions sit in salary_col; several
-  # rows add up, and a pensioner with no pay at all has a blank amount.
+  # appear in period 1's pension_cost_total. Pensions sit in the salary columns,
+  # the same as pay: the columns add up on a row, several rows add up, and a
+  # pensioner with no pay in any column on any row has a blank amount.
   if (nrow(existing_pensioners) > 0L) {
+    # Each row's total once, then added up per person
+    existing_pensioners[, .row_pay_ := .sum_salary_cols(existing_pensioners, salary_cols)]
     seed_reg <- existing_pensioners[, {
-      pension <- .total_pay(get(salary_col))
+      pension <- .total_pay(.row_pay_)
       list(
         pension_amount             = pension,
         final_salary               = pension,
@@ -761,17 +800,10 @@ prepare_horizon_inputs <- function(contract_dt,
 
     .n_no_pension_ <- sum(is.na(seed_reg$pension_amount))
     if (.n_no_pension_ > 0L) {
-      message("simulate_horizon: ", .n_no_pension_, " existing pensioner(s) have no value in '",
-              salary_col, "'. They are on the pensioner register with a blank amount, and ",
-              "add nothing to the pension cost.")
+      message("simulate_horizon: ", .n_no_pension_, " existing pensioner(s) have no value in ",
+              paste0("'", salary_cols, "'", collapse = " or "), ". They are on the pensioner ",
+              "register with a blank amount, and add nothing to the pension cost.")
     }
-
-    # People who only hold a pension leave the working tables too; someone who
-    # also has a working contract stays.
-    personnel_dt <- personnel_dt[
-      !get(personnel_id_col) %in% setdiff(existing_pensioners[[personnel_id_col]],
-                                          contract_dt[[personnel_id_col]])
-    ]
   }
 
   # ====================================================================

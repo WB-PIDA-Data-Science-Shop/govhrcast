@@ -31,19 +31,21 @@ a move: \code{"scale"} (default) assigns the destination salary
 from the salary scale; \code{"keep"} retains the mover's current
 salary. A legacy top-level \code{salary_update_rule} is also
 accepted.}
-\item{salary_scale}{data.table. Legacy fallback, used only when
+\item{salary_scale}{Pay tables in the same forms as
+\code{salary_scale_dt}. Legacy fallback, used only when
 \code{salary_scale_dt} is \code{NULL}.}
 }}
 
-\item{salary_scale_dt}{data.table or \code{NULL}. Salary scale keyed on
-\code{group_cols}, one row per group, with the pay in a column named
-\code{salary_col}.}
+\item{salary_scale_dt}{The pay tables or \code{NULL}: a data.table or
+data.frame (one salary column), or \code{\link{design_salary_scale}()}'s
+list. Each table is read on the \code{group_cols} columns it holds, one
+row per group (see \code{.set_pay_from_scales()}).}
 
 \item{as_of_date}{Date or character. Reference date}
 
 \item{column_spec_args}{Complete column specification from
-\code{define_column_spec()}.  \code{salary_col} is the pay column, in
-\code{contract_dt} and in the salary scale.}
+\code{define_column_spec()}.  \code{salary_cols} are the pay columns, in
+\code{contract_dt} and, one per table, in the pay tables.}
 }
 \value{
 List containing:
@@ -51,7 +53,8 @@ List containing:
 \item{contract_dt}{Updated contract data}
 \item{personnel_dt}{Updated personnel data (unchanged in current spec)}
 \item{movers_dt}{The input movers_dt with a \code{salary_before} column
-added (pre-move salary summed across the mover's contracts)}
+added (pre-move pay, every salary column summed across the mover's
+contracts)}
 }
 }
 \description{

@@ -22,7 +22,11 @@ update_state_with_adjustment(
 
 \item{policy_params}{List. Must contain:
 \itemize{
-\item salary_scale: data.table with salary information
+\item salary_scale: The pay new hires start on: a data.table or
+data.frame (one salary column), or \code{\link{design_salary_scale}()}'s
+list.  Each part of a hire's pay comes from its own table (see
+\code{.set_pay_from_scales()}).  Needed when anyone is hired; downsizing
+needs none.
 \item removal_strategy: Character for downsizing (default: "last_hired_first")
 \item group_cols: Character vector of grouping columns (can be NULL)
 \item new_hire_profile, new_hire_profile_overall: Optional. What new hires

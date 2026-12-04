@@ -14,32 +14,39 @@ update_contracts_for_retirees(
 \arguments{
 \item{contract_dt}{data.table.  Contract register (modified in place by
 \code{:=}).  Required columns: \code{personnel_id_col},
-\code{contract_type_col}, \code{end_date_col}, \code{salary_col}.}
+\code{contract_id_col}, \code{contract_type_col}, \code{end_date_col},
+\code{salary_cols}.}
 
-\item{retirees_dt}{data.table.  Table of confirmed retirees (\code{retire == 1})
-produced by \code{\link{prepare_retiree_data}}.  Only the
-\code{personnel_id_col} column is used here.}
+\item{retirees_dt}{data.table.  The retirees as
+\code{\link{prepare_retiree_data}} gives them, with their pension added:
+\code{personnel_id_col}, \code{contract_id_col} (their main contract) and
+\code{pension}.  The main contract is matched on the person and the
+contract, so a contract ID someone else also holds is left alone.}
 
 \item{as_of_date}{Date.  The simulation period date.  Stamped as
 \code{end_date_col} on all closing contracts.}
 
 \item{column_spec_args}{Complete column specification
 (\code{define_column_spec()}), in the caller's column names. Keys read:
-\code{personnel_id_col} (in both tables); \code{end_date_col} (set to
-\code{as_of_date} for all closing contracts); \code{salary_col} (set to
-\code{0} to prevent double-counting: pension cost is tracked separately
-via \code{pension_amount} in the pensioner register);
-\code{contract_type_col} (set to \code{"pensioner"} for closing
-contracts; contracts already off the payroll are skipped).}
+\code{personnel_id_col} and \code{contract_id_col} (in both tables);
+\code{end_date_col} (set to \code{as_of_date} on every closing contract);
+\code{salary_cols} (the first holds the pension on the pension row, the
+rest are blanked there; other jobs keep their pay);
+\code{contract_type_col} (\code{"pensioner"} for the main contract,
+\code{"inactive"} for other jobs; contracts already off the payroll are
+skipped).}
 }
 \value{
 \code{contract_dt} (invisibly; the same object, modified in place).
 }
 \description{
-Applies retirement state changes to \code{contract_dt} in a single
-\code{:=} expression.  All open contracts held by retiring personnel are
-simultaneously reclassified as \code{"pensioner"}, their closing date is
-stamped to \code{as_of_date}, and their salary is zeroed.
+Applies retirement to \code{contract_dt}.  Every contract a retiree holds on
+the payroll ends on \code{as_of_date}.  Their main contract becomes their
+pension row: type \code{"pensioner"}, the pension in the first salary
+column and the other salary columns blank, the way harmonized data hold a
+pension.  Any other job ends as \code{"inactive"} with its pay left as it
+was, the same as an exit.  Pension rows are off the payroll, so the pension
+never enters the wage bill; its cost is counted from the pensioner register.
 }
 \section{Data Integrity}{
 

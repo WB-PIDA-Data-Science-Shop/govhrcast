@@ -45,7 +45,7 @@ test_that("update_contracts_for_exits(): leavers end on this year's date", {
 
 test_that("update_contracts_for_retirees(): retirees end on this year's date", {
   ct <- frozen_contracts()
-  update_contracts_for_retirees(ct, data.table(personnel_id = "P1"), this_year)
+  update_contracts_for_retirees(ct, data.table(personnel_id = "P1", contract_id = "C1", pension = 50), this_year)
   expect_equal(ct[personnel_id == "P1", end_date], this_year)
 })
 
@@ -93,13 +93,16 @@ test_that("simulate_horizon(): hires from year 2 on count as staff, and leavers 
     hiring_policy = design_hiring_policy_status_quo(group_cols = "est_id"),
     output_control_args = define_output_control(return_microdata = TRUE), seed = 1L
   ))
-  last_year <- run$contract_dt[ref_date == max(ref_date)]
+  # The last snapshot each contract from the start on is in
+  last_seen <- run$contract_dt[ref_date >= start, .(last_seen = max(ref_date), start_date = start_date[1L]),
+                               by = contract_id]
+  final <- max(last_seen$last_seen)
 
-  # Someone hired after the start has since left: they were counted as staff
-  later_hires <- last_year[start_date > start]
-  expect_gt(nrow(later_hires[contract_type == "inactive"]), 0L)
+  # Someone hired after the start has since left: they were counted as staff,
+  # so they could exit, and drop out of the snapshots after that
+  expect_gt(nrow(last_seen[start_date > start & last_seen < final]), 0L)
 
-  # Leavers end on the year they left, not all on the start date
-  expect_gt(uniqueN(last_year[contract_type == "inactive" & start_date <= start, end_date]), 1L)
-  expect_gt(last_year[contract_type == "inactive", max(end_date)], start)
+  # Leavers leave in the year they exit, not all at once: the people who have
+  # left were last seen in more than one year
+  expect_gt(uniqueN(last_seen[last_seen < final, last_seen]), 1L)
 })

@@ -10,7 +10,8 @@ define_column_spec(
   ref_date_col = "ref_date",
   start_date_col = "start_date",
   end_date_col = "end_date",
-  salary_col = "gross_salary_lcu",
+  salary_cols = "gross_salary_lcu",
+  gross_col = "gross_salary_lcu",
   contract_type_col = "contract_type",
   status_col = "employment_status",
   age_col = "age",
@@ -33,9 +34,28 @@ the returned microdata. Default \code{"ref_date"}.}
 \item{start_date_col, end_date_col}{Strings. When a contract starts and ends.
 Defaults \code{"start_date"} and \code{"end_date"}.}
 
-\item{salary_col}{String. The salary the wage bill is measured in. A pay table
-such as \code{salary_scale_dt} must have a column of the same name. Default
-\code{"gross_salary_lcu"}.}
+\item{salary_cols}{Character vector. The salary column or columns pay is
+measured in. Default \code{"gross_salary_lcu"}. When pay is made of parts (base
+pay and a seniority bonus, say), list each part, e.g.
+\code{c("base_salary_lcu", "seniority_lcu")}: a person's pay is the parts added
+up, a blank part counting as 0, and the wage bill adds them up over
+everyone on the payroll. Each part needs its own pay table (see
+\code{\link[=design_salary_scale]{design_salary_scale()}}). Existing pensions are read from the same columns.
+
+\code{gross_salary_lcu} already holds every other part and the allowances, so
+list it alone, and not with an allowance policy: either would count pay
+twice, and \code{\link[=simulate_horizon]{simulate_horizon()}} stops. A new retiree's pension goes in the
+first column listed, the others left blank on their pension row.}
+
+\item{gross_col}{String. Gross pay: total pay, every pay part and the
+allowances included. Default \code{"gross_salary_lcu"}, its name in govhr's
+dictionary; change it only if your data name it otherwise. It is used two
+ways. First, it guards against counting pay twice: listed in \code{salary_cols},
+it must be listed alone and without an allowance policy. Second, in the
+microdata \code{\link[=simulate_horizon]{simulate_horizon()}} returns, each projected year's gross pay is
+rebuilt as the salary columns plus the simulated allowances, so it means
+the same as in your history. When it is the only salary column it is
+simulated directly and left as it is.}
 
 \item{contract_type_col}{String. The contract type, which says who is on the
 payroll and who holds a pension. Default \code{"contract_type"}.}
@@ -61,7 +81,9 @@ Default \code{"birth_date"}.}
 \item{hire_date_col}{String or \code{NULL}. Each person's original hire date, in the
 personnel table (for example \code{"first_employment_date"}). When given,
 status-quo hiring rates are estimated from it. With the default \code{NULL}, they
-are estimated from when people first appear in the panel.}
+are estimated from when people first appear in the panel. Either way, a
+new hire's hire date is written here, or in \code{first_employment_date} when
+this is \code{NULL} and your personnel table has that column.}
 
 \item{gender_col}{String or \code{NULL}. Used to give new hires a gender. If your
 data have no such column, new hires have none. Default \code{"gender"}.}
@@ -98,11 +120,11 @@ if \code{column_spec_args} did not come from here, for example a plain \code{lis
 }
 \examples{
 # Harmonized data: nothing to name
-define_column_spec()$salary_col
+define_column_spec()$salary_cols
 
 # Name only what differs; everything else keeps its default
-spec <- define_column_spec(salary_col = "base_salary_lcu")
-spec$salary_col
+spec <- define_column_spec(salary_cols = "base_salary_lcu")
+spec$salary_cols
 spec$personnel_id_col
 
 # A table whose person ID has another name. The template has one row for each

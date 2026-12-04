@@ -30,12 +30,20 @@ of several \code{ref_date} snapshots (see \emph{Data requirements}).}
 harmonized format: one row per person per snapshot, covering the same
 snapshots as \code{contract_dt}.}
 
-\item{salary_scale_dt}{data.table.  Pay table: one row per group, the
-group columns plus a numeric column with the same name as
-\code{salary_col}.  Used to set the pay of new hires, and of movers
-when a movement policy uses \code{salary_update_rule = "scale"}.  Must
-include every group column used by \code{movement_policy} and
-\code{hiring_policy}.  Grows each year by \code{salary_growth_rate}.}
+\item{salary_scale_dt}{Pay table: one row per group, some or all of the
+group columns plus a numeric column with the same name as the salary
+column.  Used to set the pay of new hires, and of movers when a movement
+policy uses \code{salary_update_rule = "scale"}.  A table is read on the
+group columns of \code{movement_policy} (for movers) or
+\code{hiring_policy} (for hires) that it holds; its other columns are
+ignored, and one holding none of them must have one row.  For hiring it is
+averaged down to the hiring groups, unless the hiring policy brings its own
+\code{salary_scale}.  A move to a group a table has no row for is dropped.
+Grows each year by \code{salary_growth_rate}.  With one salary column,
+pass the table itself (a data.table or data.frame).  With several
+(\code{salary_cols} in \code{column_spec_args}), each has its own table,
+keyed its own way: put them together with
+\code{\link{design_salary_scale}()}.  Never used for pensioners.}
 
 \item{n_periods}{Integer.  Number of years to project.}
 
@@ -48,7 +56,7 @@ The default is the status quo:
 \code{design_retirement_policy_status_quo(pension = pension_db(accrual_rate = 0.02, max_years = 35, replacement_cap = 0.80))}.
 Staff retire at the rates observed in the panel for their age, and ages
 above the oldest age with a rate take that age's rate.  They get a
-defined-benefit pension of 2\% of \code{salary_col} (on all their contracts) per year of
+defined-benefit pension of 2\% of \code{salary_cols} (on all their contracts) per year of
 service, counting at most 35 years and paying at most 80\% of salary.
 There is no mandatory retirement age -- use
 \code{\link{design_retirement_policy_mandatory}()} to add one.  Needs at
@@ -90,8 +98,9 @@ differently),
 left) or \code{\link{design_hiring_policy_stock}} (hire or downsize
 towards target headcounts).  See \code{\link{hiring_policy_helpers}}.
 New hires are paid from \code{salary_scale_dt} unless the policy
-supplies its own \code{salary_scale}.  Default \code{NULL}: nobody is
-hired.}
+supplies its own \code{salary_scale}, which is checked when the run
+starts and grows every year with \code{salary_growth_rate}.  Default
+\code{NULL}: nobody is hired.}
 
 \item{allowance_policy}{List or \code{NULL}.  Allowances paid on top of
 salaries, per allowance type.  Build it with
@@ -102,12 +111,12 @@ starting snapshot) or \code{\link{design_allowance_policy_adjustment}}
 \code{\link{allowance_policy_helpers}}.  Default \code{NULL}: allowances
 are not modelled.
 
-\strong{When allowances are modelled, \code{salary_col} should be base
+\strong{When allowances are modelled, \code{salary_cols} should be base
 pay} (e.g. \code{"base_salary_lcu"}), not a gross salary that already
 includes allowances -- otherwise allowances are counted twice.  See
-\code{\link{simulate_allowances}}.  The allowance ledger is returned in
-\code{$allowance_dt} but is not accepted as an input; to chain several
-runs, combine their ledgers with \code{data.table::rbindlist()}.}
+\code{\link{simulate_allowances}}.  The simulated allowances come back in
+\code{$allowance_dt}; to chain several runs, combine those tables with
+\code{data.table::rbindlist()}.}
 
 \item{salary_growth_rate}{Number, or one number per year (a vector of
 length \code{n_periods}).  Annual salary inflation applied to salaries
@@ -134,7 +143,7 @@ separate choice, which marks a run as the scenario others are compared with.}
 \code{\link{define_column_spec}()}.  The default reads the \code{govhr}
 harmonized names, so harmonized data need nothing here.  Change only the
 ones that differ, e.g.
-\code{define_column_spec(salary_col = "base_salary_lcu")}.}
+\code{define_column_spec(salary_cols = "base_salary_lcu")}.}
 }
 \value{
 A named list:
@@ -162,8 +171,11 @@ rate per year.}
 \description{
 Everything \code{\link{simulate_horizon}()} does before its period loop: it
 checks the inputs, fills in the status-quo rates from the full panel, cuts
-the data to the starting snapshot, sets existing pensioners aside onto the
-pensioner register, fills in age and tenure where they are missing, and
+the data to the starting snapshot, puts existing pensioners on the pensioner
+register (their pension rows stay in the tables, typed \code{"pensioner"} and
+off the payroll, so every simulated year still shows them, and someone with a
+pension and nothing on the payroll gets the status \code{"pensioner"}), fills
+in age and tenure where they are missing, and
 measures what allowances cost at the start.  It returns only what the loop
 and the result need.
 }

@@ -4,14 +4,14 @@
 \alias{compute_hybrid_pension}
 \title{Compute Hybrid Pension}
 \usage{
-compute_hybrid_pension(dt, salary_col = "gross_salary_lcu")
+compute_hybrid_pension(dt, salary_cols = "gross_salary_lcu")
 }
 \arguments{
 \item{dt}{data.table.  Retiree subset (\code{pension_type == "hybrid"}).
 Must contain all columns required by \code{\link{compute_db_pension}} and
 \code{\link{compute_dc_pension}}.}
 
-\item{salary_col}{Character.  The pay column, for the DB pillar.  Default
+\item{salary_cols}{Character.  The pay columns, added up, for the DB pillar.  Default
 \code{"gross_salary_lcu"}.}
 }
 \value{

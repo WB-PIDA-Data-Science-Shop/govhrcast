@@ -10,7 +10,7 @@ compute_hiring_summary(
   new_contracts_dt = NULL,
   terminated_contracts_dt = NULL,
   total_headcount = NA_integer_,
-  salary_col = "gross_salary_lcu",
+  salary_cols = "gross_salary_lcu",
   personnel_id_col = "personnel_id"
 )
 }
@@ -25,7 +25,7 @@ compute_hiring_summary(
 
 \item{total_headcount}{Integer. Current total headcount after adjustment}
 
-\item{salary_col}{Character. Pay column (default: "gross_salary_lcu")}
+\item{salary_cols}{Character. The salary columns, added up (default: "gross_salary_lcu")}
 
 \item{personnel_id_col}{Character. Person ID column, to count the people let
 go (default: "personnel_id")}
@@ -42,6 +42,7 @@ Uses data.table for efficient computation.
 For hiring scenarios, \code{total_new_salary_cost} is the annual salary bill added
 (sum of new hire salaries). For downsizing scenarios it is the annual salary
 bill removed (sum of terminated worker salaries, reported as a negative number
-to indicate savings). Mixed scenarios sum both.
+to indicate savings). Mixed scenarios sum both. A salary is every salary
+column added up, a blank part counting as 0.
 }
 \keyword{internal}

@@ -38,7 +38,7 @@ run_alagoas <- function(pension = pension_db(accrual_rate = 0.02,
       bra_hrmis_allowance, bra_hrmis_contract[ref_date <= start],
       group_cols = "est_id", baseline_date = start),
     salary_growth_rate = 0.05,
-    column_spec_args   = define_column_spec(salary_col = "base_salary_lcu"),
+    column_spec_args   = define_column_spec(salary_cols = "base_salary_lcu"),
     seed               = seed
   )))
 }

@@ -25,7 +25,7 @@ function, or as \code{\link{pension_hybrid}}'s \code{db} argument.
 Builds the pension half of a retirement policy for a final-salary
 defined-benefit formula.  See \code{\link{compute_db_pension}} for the
 exact formula (accrual rate x capped service x pay, itself
-optionally capped as a replacement rate).  Pay is the run's \code{salary_col}.
+optionally capped as a replacement rate).  Pay is the run's \code{salary_cols}.
 }
 \examples{
 pension_db(accrual_rate = 0.02, max_years = 35, replacement_cap = 0.80)

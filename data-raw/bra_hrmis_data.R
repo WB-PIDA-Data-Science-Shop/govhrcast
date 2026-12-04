@@ -53,6 +53,18 @@ setnames(tenure_dt, "tenure_years", "personnel_tenure")
 
 bra_hrmis_personnel <- bra_hrmis_personnel[tenure_dt, on = c("personnel_id", "ref_date")]
 
+### pensions in base pay too
+## Pensioners hold their pension in gross pay, with base pay blank. govhrcast
+## reads a pension from the salary columns, so a run that measures pay in base
+## pay would see no pension. Copy gross into blank base pay on pension rows: a
+## row of type "pensioner", or any row of someone whose status that date is
+## "pensioner".
+pensioner_dates <- bra_hrmis_personnel[employment_status == "pensioner", .(personnel_id, ref_date)]
+bra_hrmis_contract[pensioner_dates, on = c("personnel_id", "ref_date"), is_pension := TRUE]
+bra_hrmis_contract[contract_type %in% "pensioner", is_pension := TRUE]
+bra_hrmis_contract[is_pension %in% TRUE & is.na(base_salary_lcu), base_salary_lcu := gross_salary_lcu]
+bra_hrmis_contract[, is_pension := NULL]
+
 ### lazyload the data
 usethis::use_data(bra_hrmis_personnel, overwrite = TRUE)
 usethis::use_data(bra_hrmis_contract, overwrite = TRUE)

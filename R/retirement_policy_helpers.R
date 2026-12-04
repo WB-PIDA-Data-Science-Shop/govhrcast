@@ -275,7 +275,7 @@ retirement_rates_status_quo <- function(by = "age", group_cols = NULL,
 #' Builds the pension half of a retirement policy for a final-salary
 #' defined-benefit formula.  See \code{\link{compute_db_pension}} for the
 #' exact formula (accrual rate x capped service x pay, itself
-#' optionally capped as a replacement rate).  Pay is the run's \code{salary_col}.
+#' optionally capped as a replacement rate).  Pay is the run's \code{salary_cols}.
 #'
 #' @param accrual_rate Numeric.  Annual accrual rate (e.g. \code{0.02} = 2%
 #'   of wage per year of service).
@@ -369,7 +369,7 @@ pension_flat <- function(flat_amount) {
 #'
 #' @description
 #' Builds the pension half of a retirement policy that pays a fixed
-#' proportion of the retiree's pay, the run's \code{salary_col} (e.g. a scheme
+#' proportion of the retiree's pay, the run's \code{salary_cols} (e.g. a scheme
 #' paying a flat 15% of final salary). See \code{\link{compute_rate_pension}}.
 #'
 #' @param pension_rate Numeric.  Proportion of pay paid (e.g. \code{0.15}).
@@ -431,9 +431,12 @@ pension_hybrid <- function(db, dc) {
 #' arithmetic-only formula string, evaluated safely against a restricted set
 #' of operators -- see \code{\link{validate_pension_formula}} for the full
 #' allow-list.  The formula may reference any column present on the retiree
-#' data at simulation time (e.g. \code{"base_salary_lcu"}).  Years of service
-#' are always available as \code{tenure_years}, whatever the tenure column in
-#' your data is called.
+#' data at simulation time (e.g. \code{"base_salary_lcu"}).  Each salary column
+#' holds that part of the retiree's pay added up over all their contracts, a
+#' part they have on no contract counting 0, so with pay in parts you can add
+#' them up in the formula: \code{"(base_salary_lcu + seniority_lcu) * 0.02 *
+#' tenure_years"}.  Years of service are always available as
+#' \code{tenure_years}, whatever the tenure column in your data is called.
 #'
 #' @param pension_formula Character scalar.  An arithmetic R expression
 #'   string, e.g. \code{"pmin(base_salary_lcu * 0.02 * tenure_years,
@@ -461,7 +464,7 @@ pension_custom <- function(pension_formula) {
 #' Builds the pension half of a retirement policy that pays new retirees what
 #' people who retired in the past were paid, as a share of their last salary:
 #' the median replacement rate measured by [estimate_replacement_rates()]. Each
-#' retiree's pension is that rate times their pay (the run's `salary_col`), as
+#' retiree's pension is that rate times their pay (the run's `salary_cols`), as
 #' in [pension_rate()].
 #'
 #' It works with any of the three kinds of policy:

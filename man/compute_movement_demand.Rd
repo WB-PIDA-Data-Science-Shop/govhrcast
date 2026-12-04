@@ -27,7 +27,10 @@ Must have columns: from_group, to_group, movement_rate}
 \code{group_cols} (character vector of columns defining states) is
 read here.}
 
-\item{salary_scale_dt}{data.table. Valid destinations. Must contain group_cols columns.}
+\item{salary_scale_dt}{The pay tables: a data.table or data.frame (one
+salary column), or \code{\link{design_salary_scale}()}'s list.  They set
+the valid destinations: a destination is dropped (with a message) when a
+table holding any of the group columns has no row for it.}
 
 \item{as_of_date}{Date or character. Reference date}
 

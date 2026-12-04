@@ -12,8 +12,11 @@
 
 library(data.table)
 
-# A 5-year status-quo projection from 2012 with all five modules on.
-characterisation_run <- function(salary_col, explicit_hiring_scale) {
+# A 5-year status-quo projection from 2012 with the four staff modules on, and
+# allowances on when `with_allowances`. Gross pay already includes the
+# allowances, so a run on gross pay leaves them off (simulating them would count
+# them twice, which simulate_horizon() stops).
+characterisation_run <- function(salary_col, explicit_hiring_scale, with_allowances) {
   start <- as.Date("2012-09-01")
   hc <- bra_hrmis_contract[ref_date <= start]
   hp <- bra_hrmis_personnel[ref_date <= start]
@@ -30,10 +33,10 @@ characterisation_run <- function(salary_col, explicit_hiring_scale) {
       group_cols = "est_id", movement_type = "transfer", salary_update_rule = "keep"),
     hiring_policy   = design_hiring_policy_status_quo(
       group_cols = "est_id", salary_scale = if (explicit_hiring_scale) scale),
-    allowance_policy = design_allowance_policy_status_quo(
+    allowance_policy = if (with_allowances) design_allowance_policy_status_quo(
       bra_hrmis_allowance, hc, group_cols = "est_id", baseline_date = start),
     salary_growth_rate = 0.05,
-    column_spec_args   = define_column_spec(salary_col = salary_col),
+    column_spec_args   = define_column_spec(salary_cols = salary_col),
     seed = 1L
   )))
 }
@@ -52,11 +55,13 @@ characterise <- function(res) {
 }
 
 test_that("characterisation A: base salary as pay, hiring scale derived automatically", {
-  res <- characterisation_run("base_salary_lcu", explicit_hiring_scale = FALSE)
+  res <- characterisation_run("base_salary_lcu", explicit_hiring_scale = FALSE,
+                              with_allowances = TRUE)
   expect_snapshot_value(characterise(res), style = "deparse")
 })
 
-test_that("characterisation B: default names throughout, gross salary as pay", {
-  res <- characterisation_run("gross_salary_lcu", explicit_hiring_scale = FALSE)
+test_that("characterisation B: default names throughout, gross salary as pay, no allowances", {
+  res <- characterisation_run("gross_salary_lcu", explicit_hiring_scale = FALSE,
+                              with_allowances = FALSE)
   expect_snapshot_value(characterise(res), style = "deparse")
 })
