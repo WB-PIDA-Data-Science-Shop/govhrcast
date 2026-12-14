@@ -1259,7 +1259,8 @@ define_column_spec <- function(personnel_id_col  = "personnel_id",
 #' @param scenario_name String or `NULL`. A label for this run, for example
 #'   `"Status quo"`. When given, `$comparison` gets `scenario_id` and
 #'   `scenario_label` columns, so several runs can be stacked and told apart.
-#'   Default `NULL`.
+#'   [stack_horizons()] also uses it to label this run's simulated microdata,
+#'   and needs it. Default `NULL`.
 #' @param is_baseline `TRUE` or `FALSE`. Whether this run is the one the others are
 #'   compared with. `$comparison` always has an `is_baseline` column holding this
 #'   value. It says nothing about dates: where the projection starts is

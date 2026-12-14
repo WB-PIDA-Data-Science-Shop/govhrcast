@@ -775,6 +775,13 @@ simulate_scenario <- function(contract_dt,
 #' Pass the same \code{seed} to every run so that differences come from the
 #' policies, not from random selection.
 #'
+#' To compare the runs' microdata in govhr, make each with
+#' \code{return_microdata = TRUE}, its own \code{scenario_name}, the same
+#' \code{baseline_date} and the same \code{seed}, then pass them to
+#' \code{\link{stack_horizons}()}.  Its tables go straight to govhr's
+#' \code{compute_*()} and \code{plot_*()} functions, which draw your history and
+#' each scenario as its own series.
+#'
 #' @import data.table
 #'
 #' @param contract_dt data.table.  Contract microdata in the \code{govhr}
@@ -972,6 +979,8 @@ simulate_scenario <- function(contract_dt,
 #'       govhr data: no projected row is typed \code{"inactive"}, by contract
 #'       type or by status (a new retiree's other jobs drop out too).  The
 #'       summary still counts them.  Only when \code{return_microdata = TRUE}.
+#'       They carry no scenario label; \code{\link{stack_horizons}()} adds one,
+#'       for govhr.
 #'       Also person-level data.  In the projected years the pay columns follow govhr's dictionary, so
 #'       the result reads like the history (e.g. in govhrapp):
 #'       \itemize{

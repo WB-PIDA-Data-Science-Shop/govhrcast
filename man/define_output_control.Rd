@@ -14,7 +14,8 @@ define_output_control(
 \item{scenario_name}{String or \code{NULL}. A label for this run, for example
 \code{"Status quo"}. When given, \verb{$comparison} gets \code{scenario_id} and
 \code{scenario_label} columns, so several runs can be stacked and told apart.
-Default \code{NULL}.}
+\code{\link[=stack_horizons]{stack_horizons()}} also uses it to label this run's simulated microdata,
+and needs it. Default \code{NULL}.}
 
 \item{is_baseline}{\code{TRUE} or \code{FALSE}. Whether this run is the one the others are
 compared with. \verb{$comparison} always has an \code{is_baseline} column holding this
